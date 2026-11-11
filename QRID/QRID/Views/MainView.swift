@@ -162,7 +162,8 @@ struct MainView: View {
                     MeQRProfileCodeView(cluster: cluster)
                 }
             }
-            .sheet(isPresented: $showingShareCardGenerator) {
+            // 全屏展示扩列图生成器：卡片式 sheet 的下拉手势会和贴纸/背景拖拽打架
+            .fullScreenCover(isPresented: $showingShareCardGenerator) {
                 if let cluster = currentCluster {
                     ShareCardGeneratorView(cluster: cluster)
                 }
@@ -208,6 +209,14 @@ struct MainView: View {
             }
             .onAppear {
                 migrateClustersIfNeeded()
+#if DEBUG
+                // 无头验收入口：simctl launch 带 -openShareCard 直接打开扩列图生成器
+                if CommandLine.arguments.contains("-openShareCard") {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                        showingShareCardGenerator = true
+                    }
+                }
+#endif
             }
             .onChange(of: clusters.map(\.id)) { _, ids in
                 currentPage = min(currentPage, max(0, ids.count - 1))

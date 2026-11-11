@@ -1,6 +1,34 @@
 import Foundation
 
 struct L {
+    static var shareColorWhite: String { tr("白色", "白色", "白色", "White", "白") }
+    static var shareColorDefault: String { tr("默认颜色", "預設顏色", "預設顏色", "Default color", "標準色") }
+    static var shareColorPink: String { tr("粉色", "粉紅色", "粉紅色", "Pink", "ピンク") }
+    static var shareColorOrange: String { tr("橙色", "橙色", "橙色", "Orange", "オレンジ") }
+    static var shareColorYellow: String { tr("黄色", "黃色", "黃色", "Yellow", "黄色") }
+    static var shareColorGreen: String { tr("绿色", "綠色", "綠色", "Green", "緑") }
+    static var shareColorBlue: String { tr("蓝色", "藍色", "藍色", "Blue", "青") }
+    static var shareColorPurple: String { tr("紫色", "紫色", "紫色", "Purple", "紫") }
+    static var shareColorBlack: String { tr("黑色", "黑色", "黑色", "Black", "黒") }
+    static var shareCropAvatar: String { tr("调整头像", "調整頭像", "調整頭像", "Adjust Avatar", "アバターを調整") }
+    static var shareCropBackground: String { tr("调整背景", "調整背景", "調整背景", "Adjust Background", "背景を調整") }
+    static var shareUseAvatar: String { tr("使用头像", "使用頭像", "使用頭像", "Use Avatar", "アバターを使用") }
+    static var shareUseBackground: String { tr("使用背景", "使用背景", "使用背景", "Use Background", "背景を使用") }
+    static var shareSelectBackground: String { tr("选择背景图片", "選擇背景圖片", "選擇背景圖片", "Choose Background Image", "背景画像を選択") }
+    static var shareChangeBackground: String { tr("更换背景图片", "更換背景圖片", "更換背景圖片", "Change Background Image", "背景画像を変更") }
+    static var shareRemoveBackground: String { tr("移除图片", "移除圖片", "移除圖片", "Remove Image", "画像を削除") }
+    static var shareUnset: String { tr("未设置", "未設定", "未設定", "Not Set", "未設定") }
+    static var shareNoTags: String { tr("还没有标签", "還沒有標籤", "還沒有標籤", "No tags yet", "タグはまだありません") }
+    static var shareNoDecorations: String { tr("请返回卡片资料添加 QQ 人装饰", "請返回卡片資料新增 QQ 人裝飾", "請返回卡片資料新增 QQ 人裝飾", "Add character stickers in the card details", "カード情報でステッカーを追加してください") }
+    static var shareTooMuch: String { tr("内容有点多，建议精简简介", "內容有點多，建議精簡簡介", "內容有點多，建議精簡簡介", "There is a lot of content. Try shortening your bio.", "内容が多いため、自己紹介を短くしてください") }
+    static var shareLowContrast: String { tr("这颜色可能看不清", "這顏色可能看不清", "這顏色可能看不清", "This color may be hard to read", "この色は読みにくい可能性があります") }
+    static var shareMixed: String { tr("混合", "混合", "混合", "Mixed", "混在") }
+    static var shareReset: String { tr("复位", "復位", "重設", "Reset", "リセット") }
+    static var shareZoom: String { tr("放大预览", "放大預覽", "放大預覽", "Enlarge Preview", "プレビューを拡大") }
+    static var shareCloseZoom: String { tr("关闭预览", "關閉預覽", "關閉預覽", "Close Preview", "プレビューを閉じる") }
+    static var shareEditAvatar: String { tr("头像，更换头像", "頭像，更換頭像", "頭像，更換頭像", "Avatar, change avatar", "アバター、変更") }
+    static var shareEditName: String { tr("名称，编辑名称", "名稱，編輯名稱", "名稱，編輯名稱", "Name, edit name", "名前、編集") }
+    static var shareEditBio: String { tr("简介，编辑简介", "簡介，編輯簡介", "簡介，編輯簡介", "Bio, edit bio", "自己紹介、編集") }
     static var cardDecorations: String { tr("QQ人装饰", "QQ人裝飾", "QQ人裝飾", "Character Stickers", "キャラクターステッカー") }
     static var cardDecoration: String { tr("装饰图", "裝飾圖", "裝飾圖", "Sticker", "ステッカー") }
     static var cardDecorationsHint: String { tr("最多放 3 张透明底人物图，可分别调整角度和大小。原型仅保存在本机，不参与同步或在线交换。", "最多放 3 張透明底人物圖，可分別調整角度和大小。原型僅儲存在本機，不參與同步或線上交換。", "最多放 3 張透明底人物圖，可分別調整角度和大小。原型僅儲存在本機，不參與同步或線上交換。", "Add up to 3 transparent character images and adjust each one's angle and size. This prototype saves them on this device only, without sync or online exchange.", "背景透過のキャラクター画像を3枚まで追加し、それぞれ角度とサイズを調整できます。この試作機能は端末内のみに保存され、同期やオンライン交換には含まれません。") }
@@ -228,9 +256,36 @@ struct L {
     static var icpFiling: String { tr("备案信息", "備案資訊", "備案資訊", "ICP Filing", "ICP备案") }
     static var contactDeveloper: String { tr("联系开发者", "聯絡開發者", "聯絡開發者", "Contact Developer", "開発者に連絡") }
     // 扩列图生成器
+    static var shareCardGuide: String { tr("点头像换图 · 点文字修改 · 拖贴纸摆位置", "點頭像換圖 · 點文字修改 · 拖貼紙擺位置", "點頭像換圖 · 點文字修改 · 拖貼紙擺位置", "Tap avatar to change · Tap text to edit · Drag stickers to place", "アイコンで画像変更 · 文字をタップして編集 · ステッカーをドラッグ") }
+    static var shareCardAddName: String { tr("＋ 添加名称", "＋ 加入名稱", "＋ 加入名稱", "＋ Add name", "＋ 名前を追加") }
+    static var shareCardAddBio: String { tr("＋ 添加简介", "＋ 加入簡介", "＋ 加入簡介", "＋ Add bio", "＋ 自己紹介を追加") }
+    static var shareCardFramingHelp: String { tr("调整取景：在预览背景上拖动移动，双指缩放", "調整取景：在預覽背景上拖動移動，雙指縮放", "調整取景：在預覽背景上拖曳移動，雙指縮放", "Adjust framing: drag the preview background to move; pinch to zoom", "背景の構図調整：プレビューの背景をドラッグして移動、ピンチで拡大縮小") }
+    static var shareCardFramingHint: String { tr("调整取景 · 拖动移动 · 双指缩放", "調整取景 · 拖動移動 · 雙指縮放", "調整取景 · 拖曳移動 · 雙指縮放", "Framing · Drag to move · Pinch to zoom", "構図調整 · ドラッグで移動 · ピンチで拡大縮小") }
+    static var shareCardSaving: String { tr("正在保存…", "正在儲存…", "正在儲存…", "Saving…", "保存中…") }
+    static var shareCardReading: String { tr("正在读取图片…", "正在讀取圖片…", "正在讀取圖片…", "Reading image…", "画像を読み込み中…") }
+    static var shareCardReadFailed: String { tr("这张图暂时读不了，请重试或换一张", "這張圖暫時讀不了，請重試或換一張", "這張圖暫時無法讀取，請重試或換一張", "This image could not be read. Retry or choose another image.", "画像を読み込めません。再試行するか別の画像を選んでください。") }
+    static var shareCardRetry: String { tr("重试", "重試", "重試", "Retry", "再試行") }
+    static var shareCardOpenSettings: String { tr("去设置", "前往設定", "前往設定", "Open Settings", "設定を開く") }
+    static var shareCardLater: String { tr("稍后", "稍後", "稍後", "Later", "後で") }
+    static var shareCardPermissionRecovery: String { tr("允许添加照片后，就能保存扩列图", "允許加入照片後，就能儲存擴列圖", "允許加入照片後，就能儲存擴列圖", "Allow adding photos in Settings to save your share card.", "設定で写真の追加を許可すると、拡列カードを保存できます。") }
+    static var shareCardQRMissing: String { tr("还没有可用的二维码，请先添加内容或更换平台", "還沒有可用的 QR Code，請先加入內容或更換平台", "還沒有可用的 QR Code，請先加入內容或更換平台", "No QR code available. Add content or change platform.", "QRコードがありません。内容を追加するかプラットフォームを変更してください。") }
+    static var shareCardQRFailed: String { tr("二维码生成失败，请更换平台或检查内容后重试", "QR Code 產生失敗，請更換平台或檢查內容後重試", "QR Code 產生失敗，請更換平台或檢查內容後重試", "QR generation failed. Change platform or check the content and retry.", "QRコードを生成できません。プラットフォームを変更するか内容を確認してください。") }
+    static var shareCardOccluded: String { tr("人物挡住二维码了，仍要保存吗？", "人物擋住 QR Code 了，仍要儲存嗎？", "人物擋住 QR Code 了，仍要儲存嗎？", "A character overlaps the QR code. Save anyway?", "キャラクターがQRコードに重なっています。保存しますか？") }
+    static var shareCardContinue: String { tr("继续", "繼續", "繼續", "Continue", "続ける") }
+    static var shareCardReturnToAdjust: String { tr("返回调整", "返回調整", "返回調整", "Back to editing", "調整に戻る") }
+    static var shareCardAvatarRestored: String { tr("已恢复原头像 ·", "已恢復原頭像 ·", "已恢復原頭像 ·", "Original avatar restored ·", "元のアイコンに戻しました ·") }
+    static var shareCardUndo: String { tr("撤销", "復原", "復原", "Undo", "取り消す") }
     static var shareCardAvatar: String { tr("头像", "頭像", "頭像", "Avatar", "アイコン") }
     static var shareCardAvatarChange: String { tr("更换头像", "更換頭像", "更換頭像", "Change Avatar", "アイコンを変更") }
     static var shareCardAvatarReset: String { tr("恢复默认头像", "恢復默認頭像", "恢復預設頭像", "Reset Avatar", "デフォルトに戻す") }
+    static var sharePickFromLibrary: String { tr("从相册选择", "從相簿選擇", "從相簿選擇", "Choose from Library", "ライブラリから選択") }
+    static var shareZoneAvatar: String { tr("头像", "頭像", "頭像", "Avatar", "アイコン") }
+    static var shareZoneName: String { tr("名称", "名稱", "名稱", "Name", "名前") }
+    static var shareZoneBio: String { tr("简介", "簡介", "簡介", "Bio", "紹介") }
+    static var shareCardConfirmManual: String { tr("手动确认", "手動確認", "手動確認", "Confirm", "手動で確認") }
+    static var shareCardBlockTitle: String { tr("你的QQ人摆放位置可能会导致内容被遮挡哦", "你的QQ人擺放位置可能會導致內容被遮擋哦", "你的QQ人擺放位置可能會導致內容被遮擋哦", "Your sticker placement may cover some content.", "QQ人の配置によりコンテンツが隠れる可能性があります。") }
+    static var shareCardBlockKeep: String { tr("我觉得没问题", "我覺得沒問題", "我覺得沒問題", "It's fine", "問題ありません") }
+    static var shareCardBlockRestore: String { tr("还是返回之前的位置吧", "還是返回之前的位置吧", "還是返回之前的位置吧", "Move it back", "元の位置に戻す") }
     static var shareCardBackground: String { tr("背景", "背景", "背景", "Background", "背景") }
     static var shareCardBgGradient: String { tr("主题渐变", "主題漸層", "主題漸層", "Gradient", "グラデーション") }
     static var shareCardBgCardImage: String { tr("卡片背景图", "卡片背景圖", "卡片背景圖", "Card Image", "カード背景") }
@@ -240,7 +295,7 @@ struct L {
     static var shareCardDecorationRotation: String { tr("旋转", "旋轉", "旋轉", "Rotation", "回転") }
     static var shareCardPanelStyle: String { tr("卡面样式", "卡面樣式", "卡面樣式", "Panel Style", "パネルスタイル") }
     static var shareCardPanelSolid: String { tr("纯白卡面", "純白卡面", "純白卡面", "Solid", "単色") }
-    static var shareCardPanelOpacity: String { tr("透明度", "透明度", "透明度", "Opacity", "透明度") }
+    static var shareCardPanelOpacity: String { tr("卡面浓度", "卡面濃度", "卡面濃度", "Panel Intensity", "カードの濃度") }
     static var shareCardPanelGlass: String { tr("毛玻璃", "毛玻璃", "毛玻璃", "Frosted", "すりガラス") }
 
     static var shareCardShowDecoration: String { tr("在这张扩列图上显示", "在這張擴列圖上顯示", "在這張擴列圖上顯示", "Show on this share card", "この拡列カードに表示") }
@@ -255,8 +310,10 @@ struct L {
     static var shareCardLandscape: String { tr("横版", "橫版", "橫式", "Landscape", "横") }
     static var shareCardPlatform: String { tr("二维码平台", "QR Code 平台", "QR Code 平台", "QR Platform", "QRコードのプラットフォーム") }
     static var shareCardShowTags: String { tr("显示 Tag", "顯示 Tag", "顯示 Tag", "Show Tags", "タグを表示") }
+    static var shareCardDecorationUnsafe: String { tr("您的QQ人摆放位置可能会导致部分内容不可读，建议您手动确认或者返回之前的位置", "您的QQ人擺放位置可能會導致部分內容不可讀，建議您手動確認或者返回之前的位置", "您的QQ人擺放位置可能會導致部分內容不可讀，建議您手動確認或者返回之前的位置", "Your sticker placement may make some content unreadable. Confirm manually or return to the previous position.", "QQ人の配置により一部の内容が読めなくなる可能性があります。手動で確認するか、元の位置に戻してください。") }
+    static var shareCardReturnPrevPosition: String { tr("返回之前的位置", "返回之前的位置", "返回之前的位置", "Return to previous position", "元の位置に戻す") }
     static var shareCardSave: String { tr("保存到相册", "儲存到相簿", "儲存到照片", "Save to Photos", "写真に保存") }
-    static var shareCardDecorationsHint: String { tr("在预览上拖动可调整装饰位置（不影响主卡片）", "在預覽上拖動可調整裝飾位置（不影響主卡片）", "在預覽上拖曳可調整裝飾位置（不影響主卡片）", "Drag decorations on the preview to place them. Your card is not affected.", "プレビュー上でドラッグして装飾の位置を調整できます（カード本体には影響しません）") }
+    static var shareCardDecorationsHint: String { tr("拖动移动 · 双指缩放和旋转", "拖動移動 · 雙指縮放和旋轉", "拖曳移動 · 雙指縮放和旋轉", "Drag to move · Pinch and rotate with two fingers", "ドラッグで移動 · 2本指で拡大縮小・回転") }
 
     static var savedToPhotos: String { tr("已保存到相册", "已儲存到相簿", "已儲存到照片", "Saved to Photos", "写真に保存しました") }
     static var saveMeQRCode: String { tr("保存交换码到相册", "儲存交換碼到相簿", "儲存交換碼到照片", "Save Code to Photos", "交換コードを写真に保存") }

@@ -3,6 +3,9 @@ import SwiftUI
 struct BackgroundCropView: View {
     let sourceImage: UIImage
     var cropAspectRatio: CGFloat? = nil
+    var avatarMode: Bool = false
+    var initialCrop: CGRect? = nil
+    var onCrop: ((CGRect) -> Void)? = nil
     let onDone: (UIImage) -> Void
     let onCancel: () -> Void
 
@@ -30,10 +33,10 @@ struct BackgroundCropView: View {
                         .offset(offset)
                         .position(x: geo.size.width / 2, y: geo.size.height / 2)
 
-                    OverlayMask(cropSize: size, cornerRadius: 4)
+                    OverlayMask(cropSize: size, cornerRadius: avatarMode ? size.width / 2 : 4)
                         .position(x: geo.size.width / 2, y: geo.size.height / 2)
 
-                    CropOverlay(cropSize: size, cornerRadius: 4)
+                    CropOverlay(cropSize: size, cornerRadius: avatarMode ? size.width / 2 : 4)
                         .position(x: geo.size.width / 2, y: geo.size.height / 2)
                 }
                 .frame(width: geo.size.width, height: geo.size.height)
@@ -66,6 +69,7 @@ struct BackgroundCropView: View {
                 )
 
                 VStack(spacing: 0) {
+                    Text(avatarMode ? L.shareCropAvatar : L.shareCropBackground).font(.headline).foregroundStyle(.white).padding(.top, geo.safeAreaInsets.top + 16)
                     Spacer()
 
                     HStack {
@@ -75,7 +79,7 @@ struct BackgroundCropView: View {
 
                         Spacer()
 
-                        Button(L.choose) {
+                        Button(avatarMode ? L.shareUseAvatar : L.shareUseBackground) {
                             cropImage(cropSize: size)
                         }
                         .font(.system(size: 17, weight: .semibold))
@@ -86,6 +90,15 @@ struct BackgroundCropView: View {
                     .padding(.bottom, max(16, geo.safeAreaInsets.bottom + 10))
                 }
             }
+            .onAppear {
+                if let rect = initialCrop, rect.width > 0 {
+                    let display = fillDisplaySize(for: size)
+                    scale = min(max(size.width / (display.width * rect.width), minScale), maxScale)
+                    offset = clampOffset(CGSize(width: (0.5 - rect.midX) * display.width * scale,
+                                                height: (0.5 - rect.midY) * display.height * scale), cropSize: size)
+                    lastOffset = offset
+                }
+            }
         }
         .ignoresSafeArea()
     }
@@ -93,9 +106,9 @@ struct BackgroundCropView: View {
     private func cropSize(for viewport: CGSize, safeAreaInsets: EdgeInsets) -> CGSize {
         let width = max(0, viewport.width - safeAreaInsets.leading - safeAreaInsets.trailing - 32)
         let availableHeight = max(0, viewport.height - safeAreaInsets.top - safeAreaInsets.bottom - 96)
-        let viewportRatio = viewport.width > 0 ? viewport.height / viewport.width : 1
-        let height = cropAspectRatio.map { width / $0 } ?? (width * viewportRatio)
-        return CGSize(width: width, height: min(height, availableHeight))
+        let ratio = cropAspectRatio ?? (viewport.width / max(1, viewport.height))
+        let fittedWidth = min(width, availableHeight * ratio)
+        return CGSize(width: fittedWidth, height: fittedWidth / ratio)
     }
 
     private func fillDisplaySize(for frame: CGSize) -> CGSize {
@@ -134,7 +147,7 @@ struct BackgroundCropView: View {
 
     private func cropImage(cropSize: CGSize) {
         let size = cropSize
-        let outputHeight = outputWidth * (size.height / size.width)
+        let outputHeight = outputWidth / (cropAspectRatio ?? (size.width / size.height))
         let displaySize = fillDisplaySize(for: size)
         let scaleFactor = outputWidth / size.width
 
@@ -150,6 +163,9 @@ struct BackgroundCropView: View {
             sourceImage.draw(in: drawRect)
         }
 
+        onCrop?(CGRect(x: 0.5 - (size.width / 2 + offset.width) / (displaySize.width * scale),
+                       y: 0.5 - (size.height / 2 + offset.height) / (displaySize.height * scale),
+                       width: size.width / (displaySize.width * scale), height: size.height / (displaySize.height * scale)))
         onDone(cropped)
     }
 }
@@ -194,7 +210,7 @@ private struct CropOverlay: View {
                 .stroke(Color.white.opacity(0.9), lineWidth: 1)
                 .frame(width: cropSize.width, height: cropSize.height)
 
-            GeometryReader { geo in
+            if cornerRadius < cropSize.width / 2 { GeometryReader { geo in
                 let centerX = geo.size.width / 2
                 let centerY = geo.size.height / 2
                 let halfW = cropSize.width / 2
@@ -205,28 +221,28 @@ private struct CropOverlay: View {
                 let bottom = top + cropSize.height
 
                 Path { path in
-                    // Top-left
+                    // 左上角
                     path.move(to: CGPoint(x: left + cornerLength, y: top))
                     path.addLine(to: CGPoint(x: left, y: top))
                     path.addLine(to: CGPoint(x: left, y: top + cornerLength))
 
-                    // Top-right
+                    // 右上角
                     path.move(to: CGPoint(x: right - cornerLength, y: top))
                     path.addLine(to: CGPoint(x: right, y: top))
                     path.addLine(to: CGPoint(x: right, y: top + cornerLength))
 
-                    // Bottom-left
+                    // 左下角
                     path.move(to: CGPoint(x: left, y: bottom - cornerLength))
                     path.addLine(to: CGPoint(x: left, y: bottom))
                     path.addLine(to: CGPoint(x: left + cornerLength, y: bottom))
 
-                    // Bottom-right
+                    // 右下角
                     path.move(to: CGPoint(x: right, y: bottom - cornerLength))
                     path.addLine(to: CGPoint(x: right, y: bottom))
                     path.addLine(to: CGPoint(x: right - cornerLength, y: bottom))
                 }
                 .stroke(Color.white, lineWidth: lineWidth)
-            }
+            } }
         }
         .frame(width: cropSize.width, height: cropSize.height)
     }

@@ -51,7 +51,7 @@ enum ShareCardRichText {
         var result = AttributedString()
         for run in runs {
             var part = AttributedString(run.t)
-            var font = Font.system(size: baseSize * run.s)
+            var font = Font.system(size: max(baseSize * run.s, 24))
             if run.b == 1 { font = font.bold() }
             if run.i == 1 { font = font.italic() }
             part.font = font
@@ -73,7 +73,7 @@ enum ShareCardRichText {
     }
 
     private static func attributes(for run: ShareCardTextRun) -> [NSAttributedString.Key: Any] {
-        let size = basePointSize * run.s
+        let size = UIFontMetrics(forTextStyle: .body).scaledValue(for: basePointSize) * run.s
         var font = UIFont.systemFont(ofSize: size)
         var traits = font.fontDescriptor.symbolicTraits
         if run.b == 1 { traits.insert(.traitBold) }
@@ -101,7 +101,7 @@ enum ShareCardRichText {
                 let traits = font.fontDescriptor.symbolicTraits
                 run.b = traits.contains(.traitBold) ? 1 : 0
                 run.i = traits.contains(.traitItalic) ? 1 : 0
-                run.s = min(1.5, max(0.8, font.pointSize / basePointSize))
+                run.s = min(1.5, max(0.8, font.pointSize / UIFontMetrics(forTextStyle: .body).scaledValue(for: basePointSize)))
             }
             if (attributes[.underlineStyle] as? Int ?? 0) != 0 { run.u = 1 }
             if let color = attributes[.foregroundColor] as? UIColor {
@@ -144,7 +144,8 @@ struct ShareCardRichTextEditor: UIViewRepresentable {
         view.delegate = context.coordinator
         view.backgroundColor = .clear
         view.isScrollEnabled = true
-        view.font = UIFont.systemFont(ofSize: ShareCardRichText.basePointSize)
+        view.font = UIFont.preferredFont(forTextStyle: .body)
+        view.adjustsFontForContentSizeCategory = true
         view.textContainerInset = UIEdgeInsets(top: 6, left: 4, bottom: 6, right: 4)
         view.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
         view.attributedText = attributed
@@ -192,6 +193,23 @@ struct ShareCardRichTextEditor: UIViewRepresentable {
 // MARK: - 工具栏状态读取与应用（作用于 UITextView 选区）
 
 enum ShareCardRichSelection {
+    static func traits(in textView: UITextView) -> (bold: Bool, italic: Bool, underline: Bool, color: String, scale: Double) {
+        if textView.selectedRange.length > 0 { return traits(in: textView.attributedText, range: textView.selectedRange) }
+        let sample = NSAttributedString(string: " ", attributes: textView.typingAttributes)
+        return traits(in: sample, range: NSRange(location: 0, length: 1))
+    }
+
+    static func mixed(in attributed: NSAttributedString, range: NSRange) -> Bool {
+        guard range.length > 1, range.location + range.length <= attributed.length else { return false }
+        var values = Set<String>()
+        attributed.enumerateAttributes(in: range) { attributes, _, _ in
+            let sample = NSAttributedString(string: " ", attributes: attributes)
+            let state = traits(in: sample, range: NSRange(location: 0, length: 1))
+            values.insert("\(state.bold)-\(state.italic)-\(state.underline)-\(state.color)-\(state.scale)")
+        }
+        return values.count > 1
+    }
+
     static func traits(in attributed: NSAttributedString, range: NSRange) -> (bold: Bool, italic: Bool, underline: Bool, color: String, scale: Double) {
         guard attributed.length > 0 else { return (false, false, false, "", 1.0) }
         let safe = NSRange(location: min(range.location, attributed.length - 1), length: range.length)
@@ -203,7 +221,7 @@ enum ShareCardRichSelection {
                 let traits = font.fontDescriptor.symbolicTraits
                 if !traits.contains(.traitBold) { allBold = false }
                 if !traits.contains(.traitItalic) { allItalic = false }
-                scale = min(1.5, max(0.8, font.pointSize / ShareCardRichText.basePointSize))
+                scale = min(1.5, max(0.8, font.pointSize / UIFontMetrics(forTextStyle: .body).scaledValue(for: ShareCardRichText.basePointSize)))
             }
             if (attributes[.underlineStyle] as? Int ?? 0) == 0 { allUnderline = false }
             if let value = attributes[.foregroundColor] as? UIColor {
@@ -217,7 +235,16 @@ enum ShareCardRichSelection {
             // 光标态：取光标前一个字符的样式
             return traits(in: attributed, range: NSRange(location: max(0, safe.location - 1), length: 1))
         }
+        if mixedColors(in: attributed, range: safe) { color = "mixed" }
         return (allBold, allItalic, allUnderline, color, scale)
+    }
+
+    private static func mixedColors(in attributed: NSAttributedString, range: NSRange) -> Bool {
+        var colors = Set<String>()
+        attributed.enumerateAttribute(.foregroundColor, in: range) { value, _, _ in
+            colors.insert((value as? UIColor)?.description ?? "default")
+        }
+        return colors.count > 1
     }
 
     static func apply(_ action: ShareCardRichAction, to textView: UITextView) {
@@ -229,7 +256,7 @@ enum ShareCardRichSelection {
         case .toggleItalic:
             toggleTrait(.traitItalic, on: store, range: range, textView: textView)
         case .toggleUnderline:
-            let active = ShareCardRichSelection.traits(in: store, range: range).underline
+            let active = ShareCardRichSelection.traits(in: textView).underline
             let setValue: (NSRange) -> Void = { target in
                 if active { store.removeAttribute(.underlineStyle, range: target) }
                 else { store.addAttribute(.underlineStyle, value: NSUnderlineStyle.single.rawValue, range: target) }
@@ -256,21 +283,21 @@ enum ShareCardRichSelection {
             let setValue: (NSRange) -> Void = { target in
                 store.enumerateAttribute(.font, in: target) { value, subrange, _ in
                     let font = (value as? UIFont) ?? UIFont.systemFont(ofSize: ShareCardRichText.basePointSize)
-                    store.addAttribute(.font, value: font.withSize(ShareCardRichText.basePointSize * clamped), range: subrange)
+                    store.addAttribute(.font, value: font.withSize(UIFontMetrics(forTextStyle: .body).scaledValue(for: ShareCardRichText.basePointSize) * clamped), range: subrange)
                 }
             }
             if range.length > 0 { setValue(range) } else {
                 var typing = textView.typingAttributes
                 let font = (typing[.font] as? UIFont) ?? UIFont.systemFont(ofSize: ShareCardRichText.basePointSize)
-                typing[.font] = font.withSize(ShareCardRichText.basePointSize * clamped)
+                typing[.font] = font.withSize(UIFontMetrics(forTextStyle: .body).scaledValue(for: ShareCardRichText.basePointSize) * clamped)
                 textView.typingAttributes = typing
             }
         }
     }
 
     private static func toggleTrait(_ trait: UIFontDescriptor.SymbolicTraits, on store: NSTextStorage, range: NSRange, textView: UITextView) {
-        let active = ShareCardRichSelection.traits(in: store, range: range).bold && trait == .traitBold
-            || ShareCardRichSelection.traits(in: store, range: range).italic && trait == .traitItalic
+        let active = ShareCardRichSelection.traits(in: textView).bold && trait == .traitBold
+            || ShareCardRichSelection.traits(in: textView).italic && trait == .traitItalic
         let mutate: (NSRange) -> Void = { target in
             store.enumerateAttribute(.font, in: target) { value, subrange, _ in
                 let font = (value as? UIFont) ?? UIFont.systemFont(ofSize: ShareCardRichText.basePointSize)
@@ -300,62 +327,83 @@ struct ShareCardRichToolbar: View {
     let attributed: NSAttributedString
     let selection: NSRange
     let textView: () -> UITextView?
+    var lightBackground: Bool = true
     let onAction: () -> Void
+    @State private var revision = 0
 
-    static let palette = ["", "#EE1166", "#FF8800", "#FFCC00", "#33CC66", "#3399FF", "#7744CC", "#222222"]
+    static let palette = ["", "#EE1166", "#FF8800", "#FFCC00", "#33CC66", "#3399FF", "#7744CC", "#222222", "#FFFFFF"]
 
     private var traits: (bold: Bool, italic: Bool, underline: Bool, color: String, scale: Double) {
-        ShareCardRichSelection.traits(in: attributed, range: selection)
+        let _ = revision
+        return textView().map { ShareCardRichSelection.traits(in: $0) } ?? ShareCardRichSelection.traits(in: attributed, range: selection)
     }
 
     var body: some View {
-        // 两行布局保证全部控件不裁剪（单行放不下 8 色 + 步进器）。
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
+        // 紧凑两行：B/I/U + 字号一行，9 色一行。视觉收敛，命中区不小于 30pt。
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 4) {
                 styleButton(Text("B").bold(), active: traits.bold) { apply(.toggleBold) }
                 styleButton(Text("I").italic(), active: traits.italic) { apply(.toggleItalic) }
                 styleButton(Text("U").underline(), active: traits.underline) { apply(.toggleUnderline) }
-                Divider().frame(height: 18)
-                HStack(spacing: 6) {
-                    ForEach(Self.palette, id: \.self) { hex in
-                        Button { apply(.color(hex)) } label: {
-                            Circle()
-                                .fill(hex.isEmpty ? Color(uiColor: .tertiarySystemFill) : Color(hex: hex))
-                                .frame(width: 16, height: 16)
-                                .overlay(Circle().stroke(traits.color == hex && !hex.isEmpty ? Color.accentColor : .clear, lineWidth: 2))
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
-            HStack(spacing: 6) {
+                Spacer()
                 Button { apply(.scale(round((traits.scale - 0.1) * 10) / 10)) } label: {
                     Image(systemName: "minus").font(.caption.bold())
+                        .frame(width: 30, height: 30).contentShape(Rectangle())
                 }
-                Text(String(format: "%.1f", traits.scale))
+                .accessibilityLabel("-")
+                Text(String(format: "%.0f%%", traits.scale * 100))
                     .font(.caption.monospacedDigit())
-                    .frame(width: 28)
+                    .frame(minWidth: 36)
                 Button { apply(.scale(round((traits.scale + 0.1) * 10) / 10)) } label: {
                     Image(systemName: "plus").font(.caption.bold())
+                        .frame(width: 30, height: 30).contentShape(Rectangle())
+                }
+                .accessibilityLabel("+")
+            }
+            HStack(spacing: 6) {
+                ForEach(Self.palette, id: \.self) { hex in
+                    Button { apply(.color(hex)) } label: {
+                        Circle()
+                            .fill(hex.isEmpty ? Color(uiColor: .tertiarySystemFill) : Color(hex: hex))
+                            .frame(width: 20, height: 20)
+                            .overlay(Circle().stroke(
+                                traits.color == hex && !hex.isEmpty ? Color.accentColor
+                                    : (hex.isEmpty || hex == "#FFFFFF" ? Color.secondary.opacity(0.35) : .clear),
+                                lineWidth: 1.5))
+                            .frame(width: 30, height: 30)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel(colorName(hex))
+                    .accessibilityAddTraits(traits.color == hex ? .isSelected : [])
+                    .buttonStyle(.plain)
                 }
             }
+            if selection.length > 0 && ShareCardRichSelection.mixed(in: attributed, range: selection) { Text(L.shareMixed).font(.caption) }
+            if lightBackground && ["#FFCC00", "#FFFFFF", "#33CC66"].contains(traits.color.uppercased()) { Text(L.shareLowContrast).font(.caption).foregroundStyle(.secondary) }
         }
         .buttonStyle(.borderless)
+    }
+
+    private func colorName(_ hex: String) -> String {
+        let names = [L.shareColorDefault, L.shareColorPink, L.shareColorOrange, L.shareColorYellow, L.shareColorGreen, L.shareColorBlue, L.shareColorPurple, L.shareColorBlack, L.shareColorWhite]
+        return names[Self.palette.firstIndex(of: hex) ?? 0]
     }
 
     private func styleButton(_ label: Text, active: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             label
-                .font(.system(size: 15))
-                .frame(width: 26, height: 26)
+                .font(.system(size: 14))
+                .frame(width: 30, height: 30)
                 .background(active ? Color.accentColor.opacity(0.2) : .clear, in: RoundedRectangle(cornerRadius: 6))
         }
+        .accessibilityAddTraits(active ? .isSelected : [])
         .buttonStyle(.plain)
     }
 
     private func apply(_ action: ShareCardRichAction) {
         guard let view = textView() else { return }
         ShareCardRichSelection.apply(action, to: view)
+        revision += 1
         onAction()
     }
 }
