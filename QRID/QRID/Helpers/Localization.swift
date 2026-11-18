@@ -31,7 +31,7 @@ struct L {
     static var shareEditBio: String { tr("简介，编辑简介", "簡介，編輯簡介", "簡介，編輯簡介", "Bio, edit bio", "自己紹介、編集") }
     static var cardDecorations: String { tr("QQ人装饰", "QQ人裝飾", "QQ人裝飾", "Character Stickers", "キャラクターステッカー") }
     static var cardDecoration: String { tr("装饰图", "裝飾圖", "裝飾圖", "Sticker", "ステッカー") }
-    static var cardDecorationsHint: String { tr("最多放 3 张透明底人物图，可分别调整角度和大小。原型仅保存在本机，不参与同步或在线交换。", "最多放 3 張透明底人物圖，可分別調整角度和大小。原型僅儲存在本機，不參與同步或線上交換。", "最多放 3 張透明底人物圖，可分別調整角度和大小。原型僅儲存在本機，不參與同步或線上交換。", "Add up to 3 transparent character images and adjust each one's angle and size. This prototype saves them on this device only, without sync or online exchange.", "背景透過のキャラクター画像を3枚まで追加し、それぞれ角度とサイズを調整できます。この試作機能は端末内のみに保存され、同期やオンライン交換には含まれません。") }
+    static var cardDecorationsHint: String { tr("最多放 3 张透明底人物图，可分别调整角度和大小。图片保存在本机，不参与在线交换；开启多设备同步后会随卡片同步。", "最多放 3 張透明底人物圖，可分別調整角度和大小。圖片儲存在本機，不參與線上交換；開啟多裝置同步後會隨卡片同步。", "最多放 3 張透明底人物圖，可分別調整角度和大小。圖片儲存在本機，不參與線上交換；開啟多裝置同步後會隨卡片同步。", "Add up to 3 transparent character images and adjust each one's angle and size. Images stay on this device and aren't shared through online exchange; they sync with the card when multi-device sync is on.", "背景透過のキャラクター画像を3枚まで追加し、それぞれ角度とサイズを調整できます。画像は端末内に保存され、オンライン交換には含まれません。マルチデバイス同期を有効にするとカードと一緒に同期されます。") }
     static var cardDecorationRotation: String { tr("旋转角度", "旋轉角度", "旋轉角度", "Rotation", "回転角度") }
     static var cardDecorationSize: String { tr("大小", "大小", "大小", "Size", "サイズ") }
     static var cardDecorationReset: String { tr("恢复角度与大小", "還原角度與大小", "還原角度與大小", "Reset Angle and Size", "角度とサイズをリセット") }
@@ -140,6 +140,25 @@ struct L {
     static var tagReportIncludeSupportCodeHint: String { tr("选择“是”后会自动获取支持码并绑定本次工单；关闭后不会发送设备标识或支持码。", "選擇「是」後會自動取得支持碼並綁定本次工單；關閉後不會傳送裝置識別碼或支持碼。", "選擇「是」後會自動取得支援碼並綁定本次工單；關閉後不會傳送裝置識別碼或支援碼。", "When enabled, the app fetches a support code and binds this ticket. When disabled, no device ID or support code is sent.", "オンにするとサポートコードを取得してこのチケットに紐付けます。オフの場合、デバイスIDとコードは送信しません。") }
     static var blankCodeFooter: String { tr("在官网查询工单进度时，可以手动输入这个支持码。", "在官網查詢工單進度時，可以手動輸入這個支持碼。", "在官網查詢工單進度時，可以手動輸入這個支援碼。", "Enter this code on the website to look up your ticket progress.", "サイトで進捗を確認する際にこのコードを入力できます。") }
     static var ticketAnonymousNote: String { tr("该工单未绑定支持码，无法在 App 内查询进展或补充资料，可凭工单编号到网页 report.meqrcode.cn/track 查询。", "該工單未綁定支持碼，無法在 App 內查詢進展或補充資料，可憑工單編號到網頁 report.meqrcode.cn/track 查詢。", "該工單未綁定支援碼，無法在 App 內查詢進展或補充資訊，可憑工單編號到網頁 report.meqrcode.cn/track 查詢。", "This ticket isn't linked to a support code, so you can't track progress or add information in the app. Look it up with the ticket ID at report.meqrcode.cn/track.", "このチケットはサポートコードに紐付いていないため、App内での進捗確認や情報の追加はできません。チケット番号を report.meqrcode.cn/track で入力してください。") }
+    static var submitTicket: String { tr("提交工单", "提交工單", "提交工單", "Submit Ticket", "チケットを送信") }
+    static var submitTicketHint: String { tr("提交时将自动附带最近的使用日志，用于问题排查。", "提交時將自動附上最近的使用日誌，用於問題排查。", "提交時將自動附上最近的使用紀錄，用於問題排查。", "The latest usage log is attached automatically to help diagnose the issue.", "送信時に最新の利用ログを自動で添付し、問題の調査に使用します。") }
+    static var ticketFormTitle: String { tr("标题", "標題", "標題", "Title", "タイトル") }
+    static var ticketFormTitlePlaceholder: String { tr("简要描述问题", "簡要描述問題", "簡要描述問題", "Briefly describe the issue", "問題を簡単に説明") }
+    static var ticketFormDescription: String { tr("描述", "描述", "描述", "Description", "詳細") }
+    static var ticketFormDescriptionPlaceholder: String { tr("请描述遇到的问题、操作步骤和预期结果", "請描述遇到的問題、操作步驟和預期結果", "請描述遇到的問題、操作步驟和預期結果", "Describe what happened, the steps, and what you expected.", "発生した問題、操作手順、期待する結果を入力してください") }
+    static var ticketFormEvidence: String { tr("图片证据（选填）", "圖片證據（選填）", "圖片證據（選填）", "Image Evidence (Optional)", "画像の証拠（任意）") }
+    static var ticketFormAddEvidence: String { tr("添加图片或视频", "加入圖片或影片", "加入圖片或影片", "Add Photos or Videos", "写真または動画を追加") }
+    static var ticketFormEvidenceLimit: String { tr("最多添加 5 个文件", "最多加入 5 個檔案", "最多加入 5 個檔案", "Up to 5 files", "最大5ファイル") }
+    static var ticketFormContact: String { tr("联系方式（选填）", "聯絡方式（選填）", "聯絡方式（選填）", "Contact (Optional)", "連絡先（任意）") }
+    static var ticketAttachLog: String { tr("附带使用日志", "附帶使用日誌", "附帶使用紀錄", "Attach Usage Log", "利用ログを添付") }
+    static var ticketAttachCode: String { tr("附带支持码", "附帶支援碼", "附帶支援碼", "Attach Support Code", "サポートコードを添付") }
+    static var ticketAttachFooter: String { tr("日志为最近的操作记录，支持码便于我们后续与你跟进；均由你手动选择是否上传。", "日誌為最近的操作記錄，支援碼便於我們後續與你跟進；均由你手動選擇是否上傳。", "日誌為最近的操作記錄，支援碼便於我們後續與你跟進；均由你手動選擇是否上傳。", "The log contains recent app activity and the support code lets us follow up with you — both are uploaded only if you opt in.", "ログは最近の操作記録、サポートコードはフォローアップ用です。どちらも任意でアップロードを選択できます。") }
+    static var ticketFormContactPlaceholder: String { tr("邮箱或其他联系方式", "電郵或其他聯絡方式", "電子郵件或其他聯絡方式", "Email or other contact", "メールなど") }
+    static var ticketFormLimits: String { tr("标题最多 80 字，描述最多 5000 字。", "標題最多 80 字，描述最多 5000 字。", "標題最多 80 字，描述最多 5000 字。", "Title: 80 characters max. Description: 5,000 characters max.", "タイトルは80文字、詳細は5000文字までです。") }
+    static var ticketFormSubmitting: String { tr("正在提交…", "正在提交…", "正在送出…", "Submitting…", "送信中…") }
+    static var ticketFormSuccess: String { tr("工单已提交", "工單已提交", "工單已送出", "Ticket Submitted", "チケットを送信しました") }
+    static var ticketFormSuccessHint: String { tr("我们会在「我的工单」中更新处理进度。", "我們會在「我的工單」中更新處理進度。", "我們會在「我的工單」中更新處理進度。", "We'll update progress in My Tickets.", "「マイチケット」で進捗を更新します。") }
+    static var ticketFormFailed: String { tr("提交失败，请检查网络后重试。当前内容已保留。", "提交失敗，請檢查網絡後重試。目前內容已保留。", "提交失敗，請檢查網路後重試。目前內容已保留。", "Couldn't submit. Check your connection and retry; your draft is kept.", "送信できませんでした。接続を確認して再試行してください。入力内容は保持されています。") }
     static func tr(_ zhHans: String, _ zhHantHK: String, _ zhHantTW: String, _ en: String, _ ja: String) -> String {
         switch AppSettings.shared.resolvedLanguage {
         case .system, .en:
@@ -502,7 +521,7 @@ struct L {
 
     // 多设备同步主界面
     static var syncTitle: String { tr("多设备同步", "多設備同步", "多裝置同步", "Multi-Device Sync", "複数端末同期") }
-    static var syncIntro1: String { tr("在多台手机上使用同一张卡片，包含二维码、Tag、头像、背景和头图。修改后请在本机点“立即同步”，再到另一台手机点一次。", "在多台手機上使用同一張卡片，包含 QR Code、Tag、頭像、背景和頭圖。修改後請在本機點「立即同步」，再到另一台手機點一次。", "在多台手機上使用同一張卡片，包含 QR Code、Tag、頭像、背景和頭圖。修改後請在本機點「立即同步」，再到另一台手機點一次。", "Use the same card on multiple phones, including QR codes, tags, avatar, background, and banner. After editing, tap “Sync Now” here, then tap it again on the other phone.", "複数のスマートフォンで同じカード（QRコード、タグ、アイコン、背景、ヘッダー）を利用できます。編集後はこの端末で「今すぐ同期」をタップし、もう一方の端末でもう一度タップしてください。") }
+    static var syncIntro1: String { tr("在多台手机上使用同一张卡片，包含二维码、Tag、头像、背景、头图和QQ人装饰。修改后请在本机点“立即同步”，再到另一台手机点一次。", "在多台手機上使用同一張卡片，包含 QR Code、Tag、頭像、背景、頭圖和QQ人裝飾。修改後請在本機點「立即同步」，再到另一台手機點一次。", "在多台手機上使用同一張卡片，包含 QR Code、Tag、頭像、背景、頭圖和QQ人裝飾。修改後請在本機點「立即同步」，再到另一台手機點一次。", "Use the same card on multiple phones, including QR codes, tags, avatar, background, banner, and QQ stickers. After editing, tap “Sync Now” here, then tap it again on the other phone.", "複数のスマートフォンで同じカード（QRコード、タグ、アイコン、背景、ヘッダー、QQ人デコレーション）を利用できます。編集後はこの端末で「今すぐ同期」をタップし、もう一方の端末でもう一度タップしてください。") }
     static var syncIntro2: String { tr("开启后，所选卡片和图片会存储在 MeQR 服务器。绑定码与公开交换码分开；只有经主设备确认的手机才能同步。每张卡片最多五台设备。", "開啟後，所選卡片和圖片會儲存在 MeQR 伺服器。綁定碼與公開交換碼分開；只有經主設備確認的手機才能同步。每張卡片最多五台設備。", "開啟後，所選卡片和圖片會儲存在 MeQR 伺服器。綁定碼與公開交換碼分開；只有經主裝置確認的手機才能同步。每張卡片最多五台裝置。", "Once enabled, the selected card and images are stored on the MeQR server. Binding codes are separate from public exchange codes; only phones approved by the owner device can sync. Each card supports up to five devices.", "有効にすると、選択したカードと画像がMeQRサーバーに保存されます。バインドコードは公開交換コードとは別で、所有者端末が承認したスマートフォンのみが同期できます。1枚のカードにつき最大5台までです。") }
     static var syncIntro3: String { tr("同步传输使用 HTTPS，但不是端到端加密；服务器会保存可读取的资料。请只上传你愿意存入云端的内容。", "同步傳輸使用 HTTPS，但不是端到端加密；伺服器會保存可讀取的資料。請只上傳你願意存入雲端的內容。", "同步傳輸使用 HTTPS，但不是端對端加密；伺服器會保存可讀取的資料。請只上傳你願意存入雲端的內容。", "Sync transfers use HTTPS but are not end-to-end encrypted; the server stores readable data. Only upload content you are comfortable storing in the cloud.", "同期はHTTPSを使用しますがエンドツーエンド暗号化ではありません。サーバーは読み取り可能なデータを保存します。クラウドに保存してもよい内容だけをアップロードしてください。") }
     static var syncLocalCards: String { tr("本机卡片", "本機卡片", "本機卡片", "Cards on This Device", "この端末のカード") }
@@ -601,6 +620,11 @@ struct L {
     // 公告
     static var announcementHistory: String { tr("历史通知", "歷史通知", "歷史通知", "Announcement History", "過去のお知らせ") }
     static var retry: String { tr("重试", "重試", "重試", "Retry", "再試行") }
+
+    static var updateAvailable: String { tr("发现新版本", "發現新版本", "發現新版本", "New Version Available", "新しいバージョンがあります") }
+    static func updateAvailableTitle(_ version: String) -> String { tr("发现新版本 \(version)", "發現新版本 \(version)", "發現新版本 \(version)", "New Version \(version)", "新しいバージョン \(version)") }
+    static var updateLater: String { tr("稍后", "稍後", "稍後", "Later", "後で") }
+    static var updateNow: String { tr("去更新", "前往更新", "前往更新", "Update", "アップデート") }
 
     // 默认活动（显示层按当前语言本地化，存储保持稳定 ID）
     static var defaultEventTitle: String { tr("自定义线下扩列", "自訂線下擴列", "自訂線下擴列", "Custom Offline Meetup", "カスタム対面オフ会") }

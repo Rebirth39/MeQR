@@ -19,6 +19,9 @@ actor ActivityMock {
             ["day": $0.2["countDay"] as? Bool ?? false, "month": $0.2["countMonth"] as? Bool ?? false]
         }
     }
+    func localPayloads() -> [[String: Any]] {
+        requests.filter { $0.0 == "activity" }.map { $0.2 }
+    }
 
     func send(_ path: String, _ token: String?, _ body: Data?) throws -> Data {
         let object = try body.map { try JSONSerialization.jsonObject(with: $0) as! [String: Any] } ?? [:]
@@ -33,13 +36,19 @@ actor ActivityMock {
         }
         if path == "activity" {
             precondition(token == nil)
-            precondition(Set(object.keys) == Set(["day", "countDay", "countMonth"]))
+            let expectedKeys: Set<String> = object["beta"] == nil
+                ? Set(["day", "countDay", "countMonth"])
+                : Set(["day", "countDay", "countMonth", "beta"])
+            precondition(Set(object.keys) == expectedKeys)
+            if let beta = object["beta"] as? Bool { precondition(beta) }
         } else {
             precondition(token == "secret" && object.isEmpty)
         }
         return try JSONSerialization.data(withJSONObject: [
             "day": day, "month": String(day.prefix(7)), "acknowledged": !wrongReply,
-            "scope": path == "activity" ? "local_installations" : "sync_profiles",
+            "scope": path == "activity"
+                ? ((object["beta"] as? Bool == true) ? "beta_installations" : "local_installations")
+                : "sync_profiles",
             "dayCounted": object["countDay"] as? Bool ?? false,
             "monthCounted": object["countMonth"] as? Bool ?? false
         ])
@@ -94,6 +103,23 @@ struct ActivityReportingTests {
         let paths = await mock.paths()
         precondition(paths.filter { $0 == "profiles/concurrent/activity" }.count == 1)
         precondition(defaults.string(forKey: "activity.sync.month.first") == nil)
-        print("PASS: automatic first-open reporting, anonymous payload, daily/monthly local state, sync daily-only cache, response-loss retry, invalid ACK, duplicate bindings and concurrent foreground calls")
+        let formalPayloads = await mock.localPayloads()
+        precondition(formalPayloads.allSatisfy { $0["beta"] == nil })
+
+        let betaSuite = "meqr.activity.beta.tests." + UUID().uuidString
+        let betaDefaults = UserDefaults(suiteName: betaSuite)!
+        defer { betaDefaults.removePersistentDomain(forName: betaSuite) }
+        let betaMock = ActivityMock()
+        await betaMock.configure(day: "2026-10-20")
+        let betaReporter = ActivityReporter(defaults: betaDefaults, clock: { date }, isBeta: true, sender: { path, token, body in
+            try await betaMock.send(path, token, body)
+        })
+        await betaReporter.report(bindings: [])
+        let betaPayloads = await betaMock.localPayloads()
+        precondition(betaPayloads.count == 1)
+        let betaPayload = betaPayloads.first ?? [:]
+        precondition(betaPayload["beta"] as? Bool == true)
+        precondition(Set(betaPayload.keys) == Set(["day", "countDay", "countMonth", "beta"]))
+        print("PASS: automatic first-open reporting, anonymous payload, daily/monthly local state, sync daily-only cache, response-loss retry, invalid ACK, duplicate bindings, concurrent foreground calls, formal payload without beta and beta payload with beta=true")
     }
 }

@@ -1,10 +1,19 @@
 import SwiftUI
 import SwiftData
+import UIKit
 
 @main
 struct QRIDApp: App {
     @StateObject private var announcementManager = AnnouncementManager()
+    @StateObject private var updateManager = AppUpdateManager()
     @State private var appSettings = AppSettings.shared
+
+    init() {
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
+        AppLogger.log("app.launch", "v\(version) (\(build)) iOS \(UIDevice.current.systemVersion)")
+    }
+
     private let modelBootstrap: ModelContainerBootstrap = {
         let schema = Schema([QRCluster.self, QRProfile.self])
         let fileManager = FileManager.default
@@ -65,6 +74,7 @@ struct QRIDApp: App {
                         }
                         .modelContainer(container)
                         .environmentObject(announcementManager)
+                        .environmentObject(updateManager)
                         .onAppear { announcementManager.refresh() }
                 } else {
                     ContentUnavailableView(
@@ -91,6 +101,7 @@ struct AppRootView: View {
     @State private var startupError: String?
     @State private var syncRevoked = false
     @EnvironmentObject private var announcementManager: AnnouncementManager
+    @EnvironmentObject private var updateManager: AppUpdateManager
     @AppStorage("meqr_legal_ack_version") private var legalAckVersion = ""
     @State private var showLegalUpdate = false
     private let legalVersion = "2026-09-16"
@@ -102,6 +113,7 @@ struct AppRootView: View {
     var body: some View {
         MainView()
             .task {
+                await updateManager.checkIfNeeded()
                 if legalAckVersion != legalVersion { showLegalUpdate = true }
                 await RemoteTagCatalog.shared.refreshIfNeeded()
                 for cluster in clusters { cluster.migrateTagReferences() }
@@ -132,6 +144,19 @@ struct AppRootView: View {
             } message: {
                 Text(L.recoveryModeMessage(startupError ?? ""))
             }
+            .alert(item: $updateManager.availableUpdate) { update in
+                Alert(
+                    title: Text(update.title),
+                    message: Text(update.notes),
+                    primaryButton: .cancel(Text(L.updateLater)) {
+                        updateManager.dismiss()
+                    },
+                    secondaryButton: .default(Text(L.updateNow)) {
+                        UIApplication.shared.open(update.url)
+                        updateManager.dismiss()
+                    }
+                )
+            }
     }
 
     private var onboardingPresentation: Binding<Bool> {
@@ -147,6 +172,7 @@ struct AppRootView: View {
             set: { if !$0 { startupError = nil } }
         )
     }
+
 }
 
 struct LegalUpdateView: View {

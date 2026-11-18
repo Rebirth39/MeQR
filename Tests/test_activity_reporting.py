@@ -12,6 +12,7 @@ class ActivityReportingTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             binary = pathlib.Path(directory) / 'activity-tests'
             subprocess.run(['swiftc', '-parse-as-library',
+                            str(ROOT / 'QRID/QRID/Helpers/BetaBuild.swift'),
                             str(ROOT / 'QRID/QRID/Helpers/ActivityReporting.swift'),
                             str(ROOT / 'Tests/ActivityReportingTests.swift'), '-o', str(binary)], check=True)
             subprocess.run([str(binary)], check=True)

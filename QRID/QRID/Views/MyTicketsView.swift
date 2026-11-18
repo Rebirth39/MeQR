@@ -6,10 +6,26 @@ import UniformTypeIdentifiers
 struct MyTicketsView: View {
     @StateObject private var store = SupportTicketStore.shared
     @Environment(\.dismiss) private var dismiss
+    @State private var showingSubmit = false
 
     var body: some View {
         NavigationStack {
             List {
+                Section {
+                    Button {
+                        showingSubmit = true
+                    } label: {
+                        Text(L.submitTicket)
+                            .font(.headline)
+                            .frame(maxWidth: .infinity)
+                            .multilineTextAlignment(.center)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                    .listRowBackground(Color.clear)
+                    .accessibilityIdentifier("submit-ticket-button")
+                }
                 if let code = store.blankCode {
                     Section {
                         LabeledContent(L.supportCode, value: code)
@@ -60,6 +76,9 @@ struct MyTicketsView: View {
                 await store.refreshBlankCode()
             }
             .refreshable { await store.refresh(force: true) }
+            .sheet(isPresented: $showingSubmit) {
+                SubmitTicketView()
+            }
             .onDisappear {
                 store.clearRotatedNotice()
                 store.markUpdateSeen()

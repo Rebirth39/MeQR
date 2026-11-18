@@ -2,6 +2,11 @@ import SwiftUI
 
 struct AboutView: View {
     @Environment(\.dismiss) private var dismiss
+    @State private var versionTapCount = 0
+    @State private var lastVersionTap = Date.distantPast
+    @State private var showTriggerPrompt = false
+    @State private var triggerInput = ""
+    @State private var showBetaSheet = false
 
     private var appName: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
@@ -43,6 +48,7 @@ struct AboutView: View {
                         Text("\(L.versionBuild) \(version) (\(L.build) \(build))")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
+                            .onTapGesture { handleVersionTap() }
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 20)
@@ -155,6 +161,28 @@ struct AboutView: View {
                     Button(L.done) { dismiss() }
                 }
             }
+            // 公测报名彩蛋：连点版本号 5 次 → 输入触发词
+            .alert("…", isPresented: $showTriggerPrompt) {
+                TextField("", text: $triggerInput)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                Button(L.cancel, role: .cancel) { triggerInput = "" }
+                Button("OK") {
+                    if BetaEnrollment.matches(triggerInput) { showBetaSheet = true }
+                    triggerInput = ""
+                }
+            }
+            .sheet(isPresented: $showBetaSheet) { BetaEnrollmentView() }
+        }
+    }
+
+    private func handleVersionTap() {
+        let now = Date()
+        versionTapCount = (now.timeIntervalSince(lastVersionTap) < 2.0) ? versionTapCount + 1 : 1
+        lastVersionTap = now
+        if versionTapCount >= 5 {
+            versionTapCount = 0
+            showTriggerPrompt = true
         }
     }
 

@@ -18,6 +18,7 @@ struct SyncDocument: Codable, Equatable {
     var cardOpacity: Double
     var qrItems: [Item]
     var tags: [Tag]
+    var decorations: [Decoration]? = nil
     var assets: [String: String]
     struct Item: Codable, Equatable {
         var platform: String
@@ -35,6 +36,16 @@ struct SyncDocument: Codable, Equatable {
         var pairing: CardTagPair? = nil
         var appearance: CardTagColorOverride.Appearance? = nil
         var catalogKind: String? = nil
+    }
+    /// Image bytes stay in `assets`; this only carries slot geometry.
+    struct Decoration: Codable, Equatable {
+        var slot: Int
+        var rotation: Double
+        var scale: Double
+        var x: Double?
+        var y: Double?
+        var landscapeX: Double?
+        var landscapeY: Double?
     }
 }
 struct SyncSnapshot: Codable {
@@ -126,16 +137,28 @@ enum ProfileSync {
     }
     static func json(_ value: [String: Any]) throws -> Data { try JSONSerialization.data(withJSONObject: value, options: [.sortedKeys]) }
     static func object<T: Encodable>(_ value: T) throws -> Any { try JSONSerialization.jsonObject(with: JSONEncoder().encode(value)) }
+    static func encodedImage(_ input: Data, limit: Int, preserveAlpha: Bool, kind: String) throws -> Data {
+        let jpeg = input.starts(with: [0xff, 0xd8]); let png = input.starts(with: [0x89,0x50,0x4e,0x47])
+        if input.count <= limit && (jpeg || png) { return input }
+        for size in [2560, 1600, 1024] {
+            guard let image = QRCodeGenerator.imageForEditing(from: input, maxPixelSize: size) else {
+                throw SyncFailure(code: 400, message: L.syncErrImageRead(kind))
+            }
+            // Stickers are usually transparent PNGs; JPEG would flatten the alpha channel.
+            let data = preserveAlpha && png ? image.pngData() : image.jpegData(compressionQuality: 0.85)
+            if let data, data.count <= limit { return data }
+        }
+        throw SyncFailure(code: 413, message: L.syncErrImageLarge)
+    }
     static func images(_ c: QRCluster) throws -> [String: Data] {
         var result: [String: Data] = [:]
         for (kind, input) in [("avatar", c.avatarImageData), ("background", c.backgroundImageData), ("banner", c.rhodesBannerImageData)] {
             guard let input else { continue }
             let limit = (kind == "avatar" ? 1 : 5) * 1024 * 1024
-            let jpeg = input.starts(with: [0xff, 0xd8]); let png = input.starts(with: [0x89,0x50,0x4e,0x47])
-            if input.count <= limit && (jpeg || png) { result[kind] = input; continue }
-            guard let image = QRCodeGenerator.imageForEditing(from: input, maxPixelSize: 2560) else { throw SyncFailure(code: 400, message: L.syncErrImageRead(kind)) }
-            guard let data = image.jpegData(compressionQuality: 0.85), data.count <= limit else { throw SyncFailure(code: 413, message: L.syncErrImageLarge) }
-            result[kind] = data
+            result[kind] = try encodedImage(input, limit: limit, preserveAlpha: false, kind: kind)
+        }
+        for decoration in c.cardDecorations where (0..<3).contains(decoration.slot) {
+            result["decoration\(decoration.slot)"] = try encodedImage(decoration.imageData, limit: 5 * 1024 * 1024, preserveAlpha: true, kind: "decoration\(decoration.slot)")
         }
         return result
     }
@@ -149,10 +172,18 @@ enum ProfileSync {
             return .init(name: ref?.fallbackName ?? name, catalogID: ref?.catalogID ?? "", mode: override?.mode.rawValue ?? (colors.count > 1 ? "preset" : "solid"), colors: colors,
                          presetColors: ref?.colors ?? colors, solidColor: ref?.solidColor ?? colors[0], weight: weight == .bold ? 900 : weight == .medium ? 600 : 400, pairing: override?.pairing, appearance: override?.appearance, catalogKind: ref?.catalogKind ?? RemoteTagCatalogSnapshot.entry(id: ref?.catalogID ?? "")?.kind)
         }
+        // Only reference slots whose image is actually present: profile creation
+        // stages a document with no assets and must not publish dangling slots.
+        let decorations = c.cardDecorations.compactMap { decoration -> SyncDocument.Decoration? in
+            guard (0..<3).contains(decoration.slot), images["decoration\(decoration.slot)"] != nil else { return nil }
+            return .init(slot: decoration.slot, rotation: decoration.rotation, scale: decoration.scale,
+                         x: decoration.x, y: decoration.y, landscapeX: decoration.landscapeX, landscapeY: decoration.landscapeY)
+        }
         return .init(name: c.name, subtitle: c.subtitle, passSubtitle: c.passSubtitle ?? "", template: c.templateStyle.rawValue,
                      backgroundColor: c.backgroundColorHex, borderColor: c.borderColorHex, textColor: c.textColorHex ?? "#000000", qrColor: c.qrColorHex ?? "#000000",
                      cornerRadius: c.cornerRadius, cardOpacity: c.cardOpacity ?? 1,
-                     qrItems: c.profiles.sorted { $0.createdAt < $1.createdAt }.map { .init(platform: $0.platformType, customPlatformName: $0.customPlatformName ?? "", qrContent: $0.qrContent) }, tags: tags, assets: images.mapValues(hash))
+                     qrItems: c.profiles.sorted { $0.createdAt < $1.createdAt }.map { .init(platform: $0.platformType, customPlatformName: $0.customPlatformName ?? "", qrContent: $0.qrContent) }, tags: tags,
+                     decorations: decorations, assets: images.mapValues(hash))
     }
     static func upload(_ images: [String: Data], binding: SyncBinding) async throws {
         for (_,data) in images {
@@ -169,12 +200,20 @@ enum ProfileSync {
             guard hash(data) == digest, UIImage(data: data) != nil else { throw SyncFailure(code: 400, message: L.syncErrImageVerify) }
             images[kind] = data
         }
+        // Sticker layout is one whole-field unit, like tags/colors. Slots without
+        // a referenced asset cannot be rendered and are dropped.
+        let decorations = (doc.decorations ?? []).compactMap { value -> CardDecoration? in
+            guard (0..<3).contains(value.slot), let imageData = images["decoration\(value.slot)"] else { return nil }
+            return CardDecoration(slot: value.slot, imageData: imageData, rotation: value.rotation, scale: value.scale,
+                                  x: value.x, y: value.y, landscapeX: value.landscapeX, landscapeY: value.landscapeY)
+        }
         // All downloads finish before mutating the local model. SwiftData commits atomically.
         if c.modelContext == nil { context.insert(c) }
         c.name = doc.name; c.subtitle = doc.subtitle; c.passSubtitle = doc.passSubtitle; c.templateStyleRawValue = doc.template
         c.backgroundColorHex = doc.backgroundColor; c.borderColorHex = doc.borderColor; c.textColorHex = doc.textColor; c.qrColorHex = doc.qrColor
         c.cornerRadius = doc.cornerRadius; c.cardOpacity = doc.cardOpacity
         c.avatarImageData = images["avatar"]; c.backgroundImageData = images["background"]; c.rhodesBannerImageData = images["banner"]
+        c.cardDecorations = decorations
         let existing = c.profiles.sorted { $0.createdAt < $1.createdAt }
         for item in existing.dropFirst(doc.qrItems.count) { context.delete(item) }
         var updated: [QRProfile] = []
@@ -196,6 +235,12 @@ enum ProfileSync {
     }
     static func sync(_ c: QRCluster, context: ModelContext, resolution: String? = nil) async throws {
         guard var b = try binding(c.id) else { return }
+        // Pre-upgrade baselines have no decorations key; normalize it so an empty
+        // sticker set does not look like a local edit after the app updates.
+        if var baseline = b.baseline, baseline.decorations == nil {
+            baseline.decorations = []
+            b.baseline = baseline
+        }
         let images = try images(c), local = document(c, images: images)
         let remote = try JSONDecoder().decode(SyncSnapshot.self, from: await request("profiles/\(b.profileId)", token: b.token))
         if resolution == "remote" || (local == b.baseline && remote.revision != b.revision) {

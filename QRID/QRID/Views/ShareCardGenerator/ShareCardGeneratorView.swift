@@ -2207,12 +2207,14 @@ struct ShareCardGeneratorView: View {
         renderer.proposedSize = ProposedViewSize(exportSize)
         renderer.scale = 1
         guard let image = renderer.uiImage else {
+            AppLogger.log("share.export.fail", "render")
             saveError = L.tryAgain
             showSaveError = true
             return
         }
         do {
             try await saveToPhotos(image)
+            AppLogger.log("share.export.ok", aspect.rawValue)
             showSaved = true
             UIAccessibility.post(notification: .announcement, argument: L.savedToPhotos)
             Task { @MainActor in
@@ -2220,6 +2222,7 @@ struct ShareCardGeneratorView: View {
                 showSaved = false
             }
         } catch {
+            AppLogger.log("share.export.fail", (error as? ShareCardSaveError) == .photoPermissionDenied ? "permission" : "write")
             permissionDenied = (error as? ShareCardSaveError) == .photoPermissionDenied
             saveError = error.localizedDescription
             showSaveError = true

@@ -159,7 +159,7 @@ struct ProfileSyncView: View {
         let t: String
         if let saved = try ProfileSync.secret(key), let existing = String(data: saved, encoding: .utf8) { t = existing }
         else { t = try ProfileSync.token(); try ProfileSync.saveSecret(key, data: Data(t.utf8)) }
-        var doc = ProfileSync.document(c, images: try ProfileSync.images(c)); doc.assets = [:]
+        var doc = ProfileSync.document(c, images: try ProfileSync.images(c)); doc.assets = [:]; doc.decorations = []
         let data = try await ProfileSync.request("profiles", method: "POST", token: t, body: ProfileSync.json(["document": ProfileSync.object(doc), "deviceName": UIDevice.current.name]))
         let s = try JSONDecoder().decode(SyncSnapshot.self, from: data)
         guard let deviceId = s.deviceId, !s.profileId.isEmpty else { throw SyncFailure(code: 502, message: L.syncErrDeviceIncomplete) }
@@ -197,8 +197,21 @@ struct ProfileSyncView: View {
     private func normalizeCode(_ value: String) -> String { let clean = value.replacingOccurrences(of: "-", with: "").uppercased().filter { ($0 >= "0" && $0 <= "9") || ($0 >= "A" && $0 <= "Z") }; return clean.count == 32 ? clean.lowercased() : clean }
     private func formatCode(_ value: String) -> String { let c = normalizeCode(value); return stride(from: 0, to: c.count, by: 4).map { String(c[c.index(c.startIndex, offsetBy: $0)..<c.index(c.startIndex, offsetBy: min($0 + 4, c.count))]) }.joined(separator: "-") }
     private func syncCard(_ c: QRCluster, resolution: String? = nil) async throws {
-        do { try await ProfileSync.sync(c, context: context, resolution: resolution); message = L.syncDone }
-        catch { if (error as? SyncFailure)?.code == 409 { conflict = true }; throw error }
+        AppLogger.log("sync.start")
+        do {
+            try await ProfileSync.sync(c, context: context, resolution: resolution)
+            AppLogger.log("sync.ok")
+            message = L.syncDone
+        }
+        catch {
+            if let failure = error as? SyncFailure, failure.code > 0 {
+                AppLogger.log("sync.fail", "http \(failure.code)")
+            } else {
+                AppLogger.log("sync.fail", "network")
+            }
+            if (error as? SyncFailure)?.code == 409 { conflict = true }
+            throw error
+        }
     }
     private func resolve(_ choice: String) { if let c = cluster { run { try await syncCard(c, resolution: choice) } } }
     private func disconnect() async throws {

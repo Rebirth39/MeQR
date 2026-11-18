@@ -255,12 +255,6 @@ enum SupportTicketClient {
     }
 }
 
-struct TicketAttachmentPayload {
-    let data: Data
-    let fileName: String
-    let mimeType: String
-}
-
 @MainActor final class SupportTicketStore: ObservableObject {
     static let shared = SupportTicketStore()
 
@@ -360,8 +354,10 @@ struct TicketAttachmentPayload {
             baselineEstablished = true
             if changed && updateSignature != seenSignature { hasUpdate = true }
             save()
+            AppLogger.log("tickets.refresh.ok", "count \(tickets.count)")
         } catch {
             loadFailed = true
+            AppLogger.log("tickets.refresh.fail")
         }
     }
 

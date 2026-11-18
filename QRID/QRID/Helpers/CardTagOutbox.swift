@@ -90,6 +90,7 @@ import Network
             switch outcome {
             case .success(let ticket):
                 updated[i].status = "sent"; updated[i].ticket = ticket
+                AppLogger.log("tag.report.ok")
             case .failure(let error):
                 updated[i].status = (error as? CardTagReportClient.Failure) == .rejected ? "failed" : "pending"
                 let delay: Double = (error as? CardTagReportClient.Failure) == .limited ? 600 : min(3600, 30 * pow(2, Double(min(updated[i].attempts, 7))))
@@ -99,6 +100,8 @@ import Network
                         updated[j].nextAttempt = max(updated[j].nextAttempt, updated[i].nextAttempt)
                     }
                 }
+                let failure = error as? CardTagReportClient.Failure
+                AppLogger.log("tag.report.fail", failure == .limited ? "http 429" : failure == .rejected ? "rejected" : "network")
             }
             do { try save(updated) } catch {
                 // The durable sending record will recover as pending on the next launch.

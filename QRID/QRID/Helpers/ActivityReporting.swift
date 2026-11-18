@@ -11,12 +11,14 @@ actor ActivityReporter {
     private let defaults: UserDefaults
     private let sender: Sender
     private let clock: @Sendable () -> Date
+    private let isBeta: Bool
     private var inFlight = false
 
     init(defaults: UserDefaults = .standard, clock: @escaping @Sendable () -> Date = { Date() },
-         sender: @escaping Sender = ActivityReporter.send) {
+         isBeta: Bool = BetaBuild.isBeta, sender: @escaping Sender = ActivityReporter.send) {
         self.defaults = defaults
         self.clock = clock
+        self.isBeta = isBeta
         self.sender = sender
     }
 
@@ -44,9 +46,12 @@ actor ActivityReporter {
                 let countDay = defaults.string(forKey: "activity.local.day") != serverDay
                 let countMonth = defaults.string(forKey: "activity.local.month") != month
                 guard countDay || countMonth else { return }
-                let body = try JSONSerialization.data(withJSONObject: ["day": serverDay, "countDay": countDay, "countMonth": countMonth])
+                var payload: [String: Any] = ["day": serverDay, "countDay": countDay, "countMonth": countMonth]
+                if isBeta { payload["beta"] = true }
+                let body = try JSONSerialization.data(withJSONObject: payload)
                 let reply = try JSONSerialization.jsonObject(with: await sender("activity", nil, body)) as? [String: Any]
-                guard reply?["acknowledged"] as? Bool == true, reply?["scope"] as? String == "local_installations",
+                let expectedScope = isBeta ? "beta_installations" : "local_installations"
+                guard reply?["acknowledged"] as? Bool == true, reply?["scope"] as? String == expectedScope,
                       reply?["day"] as? String == serverDay, reply?["month"] as? String == month,
                       reply?["dayCounted"] as? Bool == countDay, reply?["monthCounted"] as? Bool == countMonth else { return }
                 if countDay { defaults.set(serverDay, forKey: "activity.local.day") }
