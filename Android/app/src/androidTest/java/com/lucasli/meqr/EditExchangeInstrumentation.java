@@ -162,17 +162,15 @@ public final class EditExchangeInstrumentation extends Instrumentation {
     private MeQrProfile fixture(String name) {
         MeQrProfile profile = new MeQrProfile(); profile.name = name; profile.firstItem().qrContent = "fixture"; return profile;
     }
-    private void saveFrom(boolean list, int index, String name) throws Exception {
+    private void saveFrom(boolean fromOtherPage, int index, String name) throws Exception {
         List<MeQrProfile> profiles = profiles();
-        field(activity, "showingCardList").set(activity, list);
-        field(activity, "currentPage").set(activity, list || index < 0 ? 1 : index);
+        field(activity, "currentPage").set(activity, fromOtherPage || index < 0 ? 1 : index);
         activity.renderMain();
         int expected = index < 0 ? profiles.size() : index;
         call("showEditor", new Class<?>[]{MeQrProfile.class}, index < 0 ? null : profiles.get(index));
         Object session = get(activity, "editSession");
         EditText input = (EditText) get(session, "name"); input.setText(name);
         check(saveButton(input.getRootView()).performClick(), "Save button clicked");
-        check(!(Boolean) get(activity, "showingCardList"), "Saved card shown instead of list");
         check((Integer) get(activity, "currentPage") == expected, "Correct selected card");
         check(new ProfileStore(getTargetContext()).load().get(expected).name.equals(name), "Saved card persisted");
         check(!input.isAttachedToWindow(), "Successful save dismisses editor");

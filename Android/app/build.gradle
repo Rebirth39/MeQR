@@ -16,9 +16,20 @@ android {
         applicationId "com.lucasli.meqr"
         minSdk 26
         targetSdk 35
-        versionCode 18
-        versionName "1.6.0"
-        testInstrumentationRunner "com.lucasli.meqr.TagUxInstrumentation"
+        versionCode 27
+        versionName "1.10.0"
+        // 正式分发版=false，beta 构建用 -PbetaBuild=true。
+        def betaBuild = project.findProperty("betaBuild")
+        buildConfigField "boolean", "BETA_BUILD",
+                betaBuild != null && betaBuild.toString().equalsIgnoreCase("true") ? "true" : "false"
+        // Default runner keeps the existing suite; -PtestInstrumentationRunner lets
+        // ad-hoc device checks select a standalone Instrumentation entry point.
+        testInstrumentationRunner project.findProperty("testInstrumentationRunner")
+                ?: "com.lucasli.meqr.TagUxInstrumentation"
+    }
+
+    buildFeatures {
+        buildConfig true
     }
 
     signingConfigs {

@@ -176,6 +176,10 @@ final class MeQrExchangeCodec {
                 ? (shortIntroduction == null ? shortSubtitle(profile.subtitle) : MeQrExchangeSettings.limitedShortIntroduction(shortIntroduction))
                 : safe(profile.subtitle));
 
+        if (profile.hasRichName()) root.put("nr", profile.richName().toJsonArray());
+        // 简介被压缩或改写时，仍传完整 runs；旧端继续读取原有 s 字段。
+        if (profile.hasRichSubtitle()) root.put("sr", profile.richSubtitle().toJsonArray());
+
         String avatar = avatarTargetBytes > 0 ? tinyAvatarBase64(profile.avatarPath, avatarTargetBytes) : "";
         if (!avatar.isEmpty()) {
             root.put("a", avatar);

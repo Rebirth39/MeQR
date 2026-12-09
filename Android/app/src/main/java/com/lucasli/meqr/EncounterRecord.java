@@ -16,6 +16,8 @@ final class EncounterRecord {
     long confirmationSentAt;
     String name = "";
     String subtitle = "";
+    RichText nameRichText;
+    RichText subtitleRichText;
     String avatarBase64 = "";
     String backgroundBase64 = "";
     final List<MeQrExchangeProfile.Platform> profiles = new ArrayList<>();
@@ -41,6 +43,8 @@ final class EncounterRecord {
         EncounterRecord record = new EncounterRecord();
         record.sessionID = sessionID;
         record.name = profile.name;
+        record.nameRichText = profile.nameRichText;
+        record.subtitleRichText = profile.subtitleRichText;
         record.subtitle = profile.intro == null || profile.intro.trim().isEmpty() ? profile.subtitle : profile.intro;
         record.avatarBase64 = profile.avatarBase64;
         record.backgroundBase64 = profile.backgroundBase64;
@@ -68,6 +72,8 @@ final class EncounterRecord {
         long incomingSharedAt = profile.sharedAt * 1000L;
         if (incomingScore < currentScore || (incomingScore == currentScore && incomingSharedAt <= sourceSharedAt)) return;
         name = profile.name;
+        nameRichText = profile.nameRichText;
+        subtitleRichText = profile.subtitleRichText;
         subtitle = incomingSubtitle;
         avatarBase64 = profile.avatarBase64;
         backgroundBase64 = profile.backgroundBase64;
@@ -101,6 +107,8 @@ final class EncounterRecord {
         object.put("confirmationSentAt", confirmationSentAt);
         object.put("name", name);
         object.put("subtitle", subtitle);
+        if (nameRichText != null) object.put("nr", nameRichText.toJsonArray());
+        if (subtitleRichText != null) object.put("sr", subtitleRichText.toJsonArray());
         object.put("avatarBase64", avatarBase64);
         object.put("backgroundBase64", backgroundBase64);
         JSONArray profileArray = new JSONArray();
@@ -138,6 +146,8 @@ final class EncounterRecord {
         record.confirmationSentAt = object.optLong("confirmationSentAt", 0);
         record.name = object.optString("name", "");
         record.subtitle = object.optString("subtitle", "");
+        if (object.optJSONArray("nr") != null) record.nameRichText = RichText.fromStored(object.optJSONArray("nr"), true);
+        if (object.optJSONArray("sr") != null) record.subtitleRichText = RichText.fromStored(object.optJSONArray("sr"), false);
         record.avatarBase64 = object.optString("avatarBase64", "");
         record.backgroundBase64 = object.optString("backgroundBase64", "");
         JSONArray profileArray = object.optJSONArray("p");

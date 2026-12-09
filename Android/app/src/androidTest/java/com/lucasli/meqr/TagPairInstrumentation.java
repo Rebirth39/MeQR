@@ -112,12 +112,16 @@ public final class TagPairInstrumentation extends Instrumentation {
         }
     }
 
+    private boolean isSekaiOriginal(RemoteTagCatalog.Entry entry) {
+        return "character".equals(entry.kind) && entry.id.compareTo("tag-0008") >= 0 && entry.id.compareTo("tag-0027") <= 0;
+    }
+
     private void modelChecks(byte[] catalog) throws Exception {
         int combinations = 0;
         for (RemoteTagCatalog.Entry first : RemoteTagCatalog.entries()) {
-            if (TagPair.character(first.display(I18n.ZH_HANS)) == null) continue;
+            if (!isSekaiOriginal(first)) continue;
             for (RemoteTagCatalog.Entry second : RemoteTagCatalog.entries()) {
-                if (first == second || TagPair.character(second.display(I18n.ZH_HANS)) == null) continue;
+                if (first == second || !isSekaiOriginal(second)) continue;
                 for (String kind : new String[]{TagPair.CP, TagPair.CB}) {
                     MeQrProfile profile = new MeQrProfile();
                     String source = first.display(I18n.ZH_HANS), target = second.display(I18n.EN);
@@ -138,6 +142,51 @@ public final class TagPairInstrumentation extends Instrumentation {
             }
         }
         check(combinations == 760, "20 characters, 760 ordered kinds");
+        check(TagPair.dreamCharacter("星·乃・一歌", "高松灯") == null, "Decorated character name cannot act as a CN");
+        check(TagPair.dreamCharacter("Ｈａｔｓｕｎｅ－Ｍｉｋｕ", "高松灯") == null, "Full-width alias cannot act as a CN");
+        check(TagPair.dreamCharacter("强\u200B奸", "高松灯") == null, "Filtered input cannot act as a CN");
+        check(TagPair.dreamCharacter("My CN", "世界计划") == null, "Work cannot be the dream target");
+        for (String kind : Arrays.asList(TagPair.CP, TagPair.CB)) {
+            MeQrProfile dreamProfile = new MeQrProfile();
+            dreamProfile.tags.addAll(Arrays.asList("My CN", "高松灯"));
+            check(dreamProfile.combineTags("My CN", "高松灯", kind, I18n.ZH_HANS), "Dream pair");
+            MeQrProfile restoredDream = MeQrProfile.fromJson(dreamProfile.toJson());
+            TagPair dream = restoredDream.tagPair("My CN&高松灯");
+            check(dream != null && dream.isDream() && dream.kind.equals(kind), "Dream relationship survives save");
+            TagPair edited = dream.swapped().withCNColor(0xFFF0F7FB);
+            check(edited.cnColor() == 0xFFF0F7FB && edited.colors()[0] == dream.colors()[1], "Only CN changes after swap");
+            check(restoredDream.splitTag("My CN&高松灯", TagPair.fromJson(edited.toJson()), I18n.ZH_HANS), "Split dream pair");
+            check(restoredDream.tags.equals(Arrays.asList("高松灯", "My CN")), "Split follows left-to-right order");
+            check(restoredDream.tagColors("My CN")[0] == 0xFFF0F7FB, "Split retains the edited CN color");
+            String dreamName = "My CN&高松灯";
+            check(dreamProfile.addDreamCharacter(dreamName, I18n.ZH_HANS), "Add a dream character separately");
+            check(!dreamProfile.addDreamCharacter(dreamName, I18n.ZH_HANS), "Standalone character cannot be duplicated");
+            MeQrProfile withStandalone = MeQrProfile.fromJson(dreamProfile.toJson());
+            check(withStandalone.tags.equals(Arrays.asList(dreamName, "高松灯")), "Both tags survive saving");
+            check(withStandalone.tagPair(dreamName).isDream() && withStandalone.tagPair("高松灯") == null, "Standalone tag remains independent");
+            check(withStandalone.splitTag(dreamName, withStandalone.tagPair(dreamName), I18n.ZH_HANS), "Split with existing standalone character");
+            check(withStandalone.tags.equals(Arrays.asList("My CN", "高松灯")), "Split keeps one character tag");
+        }
+        check(TagPair.make("高松灯", "丰川祥子", TagPair.CP) != null, "BanG Dream characters can pair across bands");
+        check(TagPair.make("初音未来", "洛天依", TagPair.CB) != null, "VOCALOID characters can pair");
+        check(TagPair.make("初音未来", "高松灯", TagPair.CP) == null, "VOCALOID cannot pair with BanG Dream");
+        check(TagPair.make("洛天依", "星乃一歌", TagPair.CP) == null, "Only the six VOCALOID characters can pair across folders");
+        check(TagPair.make("BanG Dream!", "高松灯", TagPair.CP) == null, "Works cannot pair");
+        check(TagPair.hasEligiblePair(Arrays.asList("初音未来", "星乃一歌")), "Eligible pair shows hint");
+        check(!TagPair.hasEligiblePair(Arrays.asList("洛天依", "星乃一歌", "高松灯")), "Blocked pairs hide hint");
+        for (String vocaloid : Arrays.asList("初音未来", "镜音铃", "镜音连", "巡音流歌", "KAITO", "MEIKO")) {
+            for (RemoteTagCatalog.Entry entry : RemoteTagCatalog.entries()) {
+                if (!isSekaiOriginal(entry)) continue;
+                String original = entry.display(I18n.ZH_HANS);
+                for (String kind : Arrays.asList(TagPair.CP, TagPair.CB)) {
+                    TagPair forward = TagPair.make(vocaloid, original, kind);
+                    TagPair reverse = TagPair.make(original, vocaloid, kind);
+                    check(forward != null && reverse != null, "Vocaloid crossover in both directions");
+                    TagPair restored = TagPair.fromJson(forward.toJson());
+                    check(restored != null && restored.identity().equals(forward.identity()), "Crossover JSON round trip");
+                }
+            }
+        }
         for (String[] invalid : new String[][]{{"星乃一歌", "Ichika Hoshino"}, {"星乃一歌", "高松灯"}, {"世界计划", "天马咲希"}, {"Leo/need", "天马咲希"}, {"Unknown", "天马咲希"}})
             check(TagPair.make(invalid[0], invalid[1], TagPair.CP) == null, "Unsupported pair rejected");
         MeQrProfile profile = new MeQrProfile();

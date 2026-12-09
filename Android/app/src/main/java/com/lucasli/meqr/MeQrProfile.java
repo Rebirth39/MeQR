@@ -17,6 +17,10 @@ final class MeQrProfile {
     String id = UUID.randomUUID().toString();
     String name = "";
     String subtitle = "";
+    /** Non-null only when the name was stored as a runs array (explicit styling). */
+    private RichText nameRichText;
+    /** Non-null only when the subtitle was stored as a runs array (explicit styling). */
+    private RichText subtitleRichText;
     String platform = "custom";
     String customPlatformName = "";
     String qrContent = "";
@@ -26,15 +30,72 @@ final class MeQrProfile {
     final Map<String, Integer> tagTextWeights = new HashMap<>();
     final List<TagReference> tagReferences = new ArrayList<>();
 
+    /** @return true when the name carries explicit run styling (including explicit unbold). */
+    boolean hasRichName() {
+        return nameRichText != null;
+    }
+
+    /** @return true when the bio carries explicit run styling. */
+    boolean hasRichSubtitle() {
+        return subtitleRichText != null;
+    }
+
+    /** @return rich name, with the legacy bold default applied to plain text */
+    RichText richName() {
+        return nameRichText == null ? RichText.plain(name, true) : nameRichText;
+    }
+
+    /** @return rich bio, regular by default for legacy plain text */
+    RichText richSubtitle() {
+        return subtitleRichText == null ? RichText.plain(subtitle, false) : subtitleRichText;
+    }
+
+    /** Replaces the name with a plain value and clears any run styling. */
+    void setPlainName(String value) {
+        name = value == null ? "" : value;
+        nameRichText = null;
+    }
+
+    /** Replaces the bio with a plain value and clears any run styling. */
+    void setPlainSubtitle(String value) {
+        subtitle = value == null ? "" : value;
+        subtitleRichText = null;
+    }
+
+    /**
+     * Replaces the name with a rich value and keeps the legacy plain-text mirror
+     * in sync. Plain bold-only text stays a legacy string on disk.
+     */
+    void setRichName(RichText value) {
+        RichText safe = value == null ? RichText.plain("", true) : value.copy();
+        name = safe.plainText();
+        nameRichText = safe.hasCustomStyling(true) ? safe : null;
+    }
+
+    /** Replaces the bio with a rich value and keeps the legacy mirror in sync. */
+    void setRichSubtitle(RichText value) {
+        RichText safe = value == null ? RichText.plain("") : value.copy();
+        subtitle = safe.plainText();
+        subtitleRichText = safe.hasCustomStyling(false) ? safe : null;
+    }
+
     TagPair tagPair(String name) {
         TagReference reference = referenceFor(name);
         return reference == null ? null : reference.pairing;
     }
 
+    boolean canCombineTags(String source, String target) {
+        return tagPair(source) == null && tagPair(target) == null
+                && (TagPair.dreamCharacter(source, target) != null || TagPair.make(source, target, TagPair.CP) != null);
+    }
+
     boolean combineTags(String source, String target, String kind, String language) {
         int first = tags.indexOf(source), second = tags.indexOf(target);
-        TagPair pair = TagPair.make(source, target, kind);
-        if (first < 0 || second < 0 || pair == null || tagPair(source) != null || tagPair(target) != null) return false;
+        if (first < 0 || second < 0 || first == second || tagPair(source) != null || tagPair(target) != null) return false;
+        RemoteTagCatalog.Entry character = TagPair.dreamCharacter(source, target);
+        TagPair pair = character == null ? TagPair.make(source, target, kind)
+                : TagPair.makeDream(source, character, kind, tagColors(source)[0]);
+        if (pair == null) return false;
         String name = pair.display(language);
         if (pairConflicts(name, pair, null)) return false;
         tags.remove(Math.max(first, second));
@@ -54,6 +115,65 @@ final class MeQrProfile {
     boolean canSwapTag(String tag, String language) {
         TagPair pair = tagPair(tag);
         return tags.contains(tag) && pair != null && !pairConflicts(pair.swapped().display(language), pair.swapped(), tag);
+    }
+
+    boolean containsStandaloneMember(TagPair.Member member, String excluding, String language) {
+        String key = CardTagIndex.canonicalKey(member.display(language, true));
+        return tags.stream().filter(selected -> !selected.equals(excluding)).anyMatch(selected -> {
+            TagReference reference = referenceFor(selected);
+            return (!member.isCN() && reference != null && member.catalogID.equals(reference.catalogID))
+                    || key.equals(CardTagIndex.canonicalKey(selected));
+        });
+    }
+
+    boolean addDreamCharacter(String tag, String language) {
+        TagPair pair = tagPair(tag);
+        TagPair.Member character = pair == null ? null : pair.dreamCharacterMember();
+        if (character == null || !tags.contains(tag) || tags.size() >= MAX_TAGS
+                || containsStandaloneMember(character, tag, language)) return false;
+        TagReference reference = standaloneMember(character, language);
+        tags.add(reference.lastName);
+        tagReferences.add(reference);
+        return true;
+    }
+
+    boolean splitTag(String tag, TagPair pair, String language) {
+        int index = tags.indexOf(tag);
+        if (index < 0 || tagPair(tag) == null) return false;
+        List<TagReference> restored = new ArrayList<>();
+        for (TagPair.Member member : new TagPair.Member[]{pair.left, pair.right}) {
+            if (!containsStandaloneMember(member, tag, language)) {
+                restored.add(standaloneMember(member, language));
+            }
+        }
+        if (tags.size() - 1 + restored.size() > MAX_TAGS) return false;
+        tags.remove(index);
+        tagReferences.removeIf(reference -> reference.lastName.equals(tag));
+        tagColorOverrides.remove(tag);
+        tagTextWeights.remove(tag);
+        for (TagReference reference : restored) {
+            tags.add(index++, reference.lastName);
+            tagReferences.add(reference);
+            if (reference.override != null) tagColorOverrides.put(reference.lastName, reference.override);
+        }
+        return true;
+    }
+
+    private TagReference standaloneMember(TagPair.Member member, String language) {
+        TagReference reference = new TagReference(member.display(language, true));
+        if (member.isCN()) {
+            reference.catalogID = "";
+            reference.catalogKind = null;
+            reference.override = CardTagColorPalette.hex(member.color());
+        } else {
+            reference.catalogID = member.catalogID;
+            reference.catalogKind = "character";
+            if (RemoteTagCatalog.entryByID(member.catalogID) == null) {
+                reference.colors = new int[]{member.color()};
+                reference.solid = member.color();
+            }
+        }
+        return reference;
     }
 
     boolean swapTag(String tag, String language) {
@@ -108,6 +228,7 @@ final class MeQrProfile {
             if (entry != null) {
                 reference.colors = entry.colors.clone();
                 reference.solid = entry.solidColor == null ? reference.colors[0] : entry.solidColor;
+                reference.catalogKind = entry.kind;
             }
             if (reference.pairing != null) {
                 reference.colors = reference.pairing.colors();
@@ -155,6 +276,18 @@ final class MeQrProfile {
     String avatarPath = "";
     String backgroundPath = "";
     String bannerPath = "";
+    final List<CardDecoration> cardDecorations = new ArrayList<>();
+
+    CardDecoration decoration(int slot) {
+        for (CardDecoration value : cardDecorations) if (value.slot == slot) return value;
+        return null;
+    }
+
+    List<String> localImagePaths() {
+        List<String> paths = new ArrayList<>(java.util.Arrays.asList(avatarPath, backgroundPath, bannerPath));
+        for (CardDecoration value : cardDecorations) paths.add(value.imagePath);
+        return paths;
+    }
     String backgroundColor = "#FFFFFF";
     String borderColor = "#111111";
     String textColor = "#111111";
@@ -162,6 +295,11 @@ final class MeQrProfile {
     int cornerRadius = 28;
     float cardOpacity = 1.0f;
     boolean cardGlassEnabled = false;
+    float cardGlassStrength = 0.5f;
+
+    float resolvedCardGlassStrength() {
+        return Float.isFinite(cardGlassStrength) ? Math.max(0, Math.min(1, cardGlassStrength)) : 0.5f;
+    }
     long createdAt = System.currentTimeMillis();
     int sortOrder = 0;
 
@@ -187,13 +325,22 @@ final class MeQrProfile {
         return firstItem().platformDisplayName(i18n);
     }
 
+    /**
+     * Rich values are written as the shared runs array; plain values keep the
+     * legacy string so old installs and old data continue to round-trip.
+     */
+    private static Object richFieldJson(RichText rich, String plain) throws JSONException {
+        if (rich != null) return rich.toJsonArray();
+        return plain == null ? "" : plain;
+    }
+
     JSONObject toJson() throws JSONException {
         syncLegacyFields();
         reconcileTags(null);
         JSONObject object = new JSONObject();
         object.put("id", id);
-        object.put("name", name);
-        object.put("subtitle", subtitle);
+        object.put("name", richFieldJson(nameRichText, name));
+        object.put("subtitle", richFieldJson(subtitleRichText, subtitle));
         object.put("platform", platform);
         object.put("customPlatformName", customPlatformName);
         object.put("qrContent", qrContent);
@@ -225,6 +372,9 @@ final class MeQrProfile {
         object.put("avatarPath", avatarPath);
         object.put("backgroundPath", backgroundPath);
         object.put("bannerPath", bannerPath);
+        JSONArray decorations = new JSONArray();
+        for (CardDecoration value : cardDecorations) decorations.put(value.toJson());
+        object.put("cardDecorations", decorations);
         object.put("backgroundColor", backgroundColor);
         object.put("borderColor", borderColor);
         object.put("textColor", textColor);
@@ -232,6 +382,7 @@ final class MeQrProfile {
         object.put("cornerRadius", cornerRadius);
         object.put("cardOpacity", cardOpacity);
         object.put("cardGlassEnabled", cardGlassEnabled);
+        object.put("cardGlassStrength", resolvedCardGlassStrength());
         object.put("createdAt", createdAt);
         object.put("sortOrder", sortOrder);
         return object;
@@ -240,8 +391,22 @@ final class MeQrProfile {
     static MeQrProfile fromJson(JSONObject object) {
         MeQrProfile profile = new MeQrProfile();
         profile.id = object.optString("id", profile.id);
-        profile.name = object.optString("name", "");
-        profile.subtitle = object.optString("subtitle", "");
+        Object rawName = object.opt("name");
+        if (rawName instanceof JSONArray) {
+            profile.nameRichText = RichText.fromStored(rawName, true);
+            profile.name = profile.nameRichText.plainText();
+        } else {
+            profile.name = object.optString("name", "");
+            profile.nameRichText = null;
+        }
+        Object rawSubtitle = object.opt("subtitle");
+        if (rawSubtitle instanceof JSONArray) {
+            profile.subtitleRichText = RichText.fromStored(rawSubtitle, false);
+            profile.subtitle = profile.subtitleRichText.plainText();
+        } else {
+            profile.subtitle = object.optString("subtitle", "");
+            profile.subtitleRichText = null;
+        }
         profile.platform = object.optString("platform", "custom");
         profile.customPlatformName = object.optString("customPlatformName", "");
         profile.qrContent = object.optString("qrContent", "");
@@ -313,6 +478,15 @@ final class MeQrProfile {
         profile.avatarPath = object.optString("avatarPath", "");
         profile.backgroundPath = object.optString("backgroundPath", "");
         profile.bannerPath = object.optString("bannerPath", "");
+        JSONArray decorations = object.optJSONArray("cardDecorations");
+        if (decorations != null) {
+            for (int index = 0; index < decorations.length(); index++) {
+                JSONObject value = decorations.optJSONObject(index);
+                CardDecoration decoration = value == null ? null : CardDecoration.fromJson(value);
+                if (decoration != null && profile.decoration(decoration.slot) == null) profile.cardDecorations.add(decoration);
+                if (profile.cardDecorations.size() == 3) break;
+            }
+        }
         profile.backgroundColor = object.optString("backgroundColor", "#FFFFFF");
         profile.borderColor = object.optString("borderColor", "#111111");
         profile.textColor = object.optString("textColor", "#111111");
@@ -320,6 +494,7 @@ final class MeQrProfile {
         profile.cornerRadius = object.optInt("cornerRadius", 28);
         profile.cardOpacity = (float) object.optDouble("cardOpacity", 1.0);
         profile.cardGlassEnabled = object.optBoolean("cardGlassEnabled", false);
+        profile.cardGlassStrength = (float) object.optDouble("cardGlassStrength", 0.5);
         profile.createdAt = object.optLong("createdAt", System.currentTimeMillis());
         profile.sortOrder = object.optInt("sortOrder", 0);
         profile.syncLegacyFields();

@@ -49,11 +49,11 @@ final class MeQrEvent {
         return event;
     }
 
-    static MeQrEvent defaultEvent() {
+    static MeQrEvent defaultEvent(I18n i18n) {
         MeQrEvent event = new MeQrEvent();
         event.id = DEFAULT_EVENT_ID;
-        event.title = "自定义线下扩列";
-        event.venue = "现场";
+        event.title = i18n.t("defaultEventTitle");
+        event.venue = i18n.t("defaultEventVenue");
         event.startDate = System.currentTimeMillis();
         return event;
     }

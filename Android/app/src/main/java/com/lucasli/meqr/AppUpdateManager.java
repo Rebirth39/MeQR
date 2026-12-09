@@ -27,6 +27,7 @@ import java.util.Locale;
 
 final class AppUpdateManager {
     private static final String MANIFEST_URL = "https://meqrcode.cn/config/android-update.json";
+    private static final String BETA_MANIFEST_URL = "https://b.meqrcode.cn/v1.9.0/beta.json";
     private final Activity activity;
     private final I18n i18n;
     private Uri pendingInstallUri;
@@ -66,14 +67,17 @@ final class AppUpdateManager {
                 JSONObject latest = fetchManifest().getJSONObject("latest");
                 int versionCode = latest.getInt("versionCode");
                 if (versionCode <= currentVersionCode()) {
+                    AppLog.event(activity, "update_check", "up_to_date");
                     if (userInitiated) {
                         postToUi(() -> toast(i18n.t("alreadyLatest")));
                     }
                     return;
                 }
+                AppLog.event(activity, "update_check", "available");
                 Update update = Update.from(latest, i18n.resolvedLanguage());
                 postToUi(() -> showUpdate(update));
             } catch (Exception exception) {
+                AppLog.event(activity, "update_check", "failed");
                 if (userInitiated) {
                     postToUi(() -> toast(i18n.t("updateCheckFailed")));
                 }
@@ -94,7 +98,7 @@ final class AppUpdateManager {
     }
 
     private JSONObject fetchManifest() throws Exception {
-        HttpURLConnection connection = (HttpURLConnection) new URL(MANIFEST_URL).openConnection();
+        HttpURLConnection connection = (HttpURLConnection) new URL(BuildConfig.BETA_BUILD ? BETA_MANIFEST_URL : MANIFEST_URL).openConnection();
         connection.setConnectTimeout(10000);
         connection.setReadTimeout(12000);
         connection.setRequestProperty("Accept", "application/json");
@@ -131,7 +135,10 @@ final class AppUpdateManager {
     private void download(Update update) {
         try {
             Uri uri = Uri.parse(update.apkUrl);
-            if (!"https".equalsIgnoreCase(uri.getScheme()) || !"meqrcode.cn".equalsIgnoreCase(uri.getHost())) {
+            String host = uri.getHost();
+            boolean trustedHost = "meqrcode.cn".equalsIgnoreCase(host)
+                    || (host != null && host.toLowerCase(java.util.Locale.US).endsWith(".meqrcode.cn"));
+            if (!"https".equalsIgnoreCase(uri.getScheme()) || !trustedHost) {
                 throw new IllegalArgumentException("Untrusted update URL");
             }
 

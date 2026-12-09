@@ -13,4 +13,8 @@
     <style name="AppDialogDark" parent="android:style/Theme.Material.Dialog.Alert">
         <item name="android:colorAccent">#39C5BB</item>
     </style>
+    <style name="BetaSheetAnimation">
+        <item name="android:windowEnterAnimation">@anim/beta_sheet_slide_in</item>
+        <item name="android:windowExitAnimation">@anim/beta_sheet_slide_out</item>
+    </style>
 </resources>

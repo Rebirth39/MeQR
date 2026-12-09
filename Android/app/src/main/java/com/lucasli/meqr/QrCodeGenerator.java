@@ -20,11 +20,21 @@ final class QrCodeGenerator {
         return generateInternal(content, foregroundColor, size, Color.WHITE);
     }
 
+    // 渲染路径专用：内容非法时返回 null，由调用方画占位，不把异常炸到 UI。
+    static Bitmap tryGenerate(String content, int foregroundColor, int size) {
+        try {
+            return generate(content, foregroundColor, size);
+        } catch (IllegalArgumentException exception) {
+            return null;
+        }
+    }
+
     static Bitmap generateTransparent(String content, int foregroundColor, int size) {
         return generateInternal(content, foregroundColor, size, Color.TRANSPARENT);
     }
 
     static Bitmap generateColorLayered(String content, byte[] avatarJpeg, int size) {
+        validateContent(content);
         Bitmap enhanced = MeQrColorLayer.generate(content, avatarJpeg, size);
         return enhanced != null ? enhanced : generate(content, Color.BLACK, size);
     }
@@ -38,7 +48,8 @@ final class QrCodeGenerator {
     }
 
     private static Bitmap generateInternal(String content, int foregroundColor, int size, int backgroundColor) {
-        String value = content == null || content.trim().isEmpty() ? "MeQR" : content.trim();
+        validateContent(content);
+        String value = content == null ? "" : content.trim();
         Map<EncodeHintType, Object> hints = new EnumMap<>(EncodeHintType.class);
         hints.put(EncodeHintType.MARGIN, 1);
         hints.put(EncodeHintType.CHARACTER_SET, "UTF-8");
@@ -52,9 +63,14 @@ final class QrCodeGenerator {
             }
             return bitmap;
         } catch (WriterException exception) {
-            Bitmap fallback = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
-            fallback.eraseColor(backgroundColor);
-            return fallback;
+            throw new IllegalArgumentException("二维码内容过长，无法生成", exception);
         }
+    }
+
+    private static void validateContent(String content) {
+        if (content == null || content.trim().isEmpty())
+            throw new IllegalArgumentException("二维码内容不能为空");
+        if (content.trim().getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 7089)
+            throw new IllegalArgumentException("二维码内容过长，无法生成");
     }
 }

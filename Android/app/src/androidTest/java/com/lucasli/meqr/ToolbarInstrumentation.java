@@ -54,7 +54,7 @@ public final class ToolbarInstrumentation extends Instrumentation {
             waitForIdleSync(); Thread.sleep(400);
             onMain(() -> find(new I18n(activity).t("settings")).performClick());
             waitForIdleSync();
-            onMain(() -> check(find(new I18n(activity).t("cardList")) != null, "Card list retained"));
+            onMain(() -> check(find(new I18n(activity).t("edit")) != null, "Edit action retained"));
             onMain(() -> find(new I18n(activity).t("cancel")).performClick());
             waitForIdleSync(); Thread.sleep(400);
             onMain(() -> find(new I18n(activity).t("newProfile")).performClick());

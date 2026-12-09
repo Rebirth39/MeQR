@@ -77,6 +77,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public final class MainActivity extends Activity {
+    private static final float PAIR_DROP_EDGE_FRACTION = 0.10f;
     private static final String LEGAL_ACK_VERSION = "2026-09-16";
     private static final int TAG_CATEGORY_PAGE_SIZE = 24;
     private static final int PICK_AVATAR = 1001;
@@ -86,6 +87,9 @@ public final class MainActivity extends Activity {
     private static final int PICK_BANNER = 1005;
     private static final int PICK_EXPORT_BACKUP = 1006;
     private static final int PICK_IMPORT_BACKUP = 1007;
+    private static final int PICK_DECORATION = 1010;
+    private static final int PICK_SHARE_CARD_BACKGROUND = 1013;
+    private static final int PICK_SHARE_CARD_AVATAR = 1014;
     private static final int REQUEST_WRITE_PHOTOS = 2001;
     private static final int REQUEST_CAMERA = 2002;
     private static final String ONBOARDING_VERSION = "android_profile_v1";
@@ -157,16 +161,16 @@ public final class MainActivity extends Activity {
     private final java.util.Map<String, String> xiaohongshuUserIDCache = new java.util.HashMap<>();
     private String lastRoutedPayload = "";
     private long lastRoutedAt;
-    private boolean showingCardList;
     private int onboardingStep;
+    private MeQrProfile inlineEditProfile;
 
     private void handleMainBack() {
-        if (!profiles.isEmpty() && !showingCardList) {
-            showingCardList = true;
+        if (inlineEditProfile != null) {
+            inlineEditProfile = null;
             renderMain();
-        } else {
-            moveTaskToBack(true);
+            return;
         }
+        moveTaskToBack(true);
     }
 
     @Override public void onBackPressed() { handleMainBack(); }
@@ -225,6 +229,7 @@ public final class MainActivity extends Activity {
         getWindow().setNavigationBarColor(Ui.BG);
         getWindow().getDecorView().setSystemUiVisibility(systemBarFlags());
         i18n = new I18n(this);
+        AppLog.appLaunch(this);
         store = new ProfileStore(this);
         backupManager = new BackupManager(this);
         updateManager = new AppUpdateManager(this, i18n);
@@ -233,7 +238,7 @@ public final class MainActivity extends Activity {
             if (restoringBackup) return;
             for (MeQrProfile profile : profiles) profile.reconcileTags(i18n.resolvedLanguage());
             try { store.save(profiles); } catch (Exception error) { Toast.makeText(this, store.hadLoadError() ? i18n.t("dataLoadFailed") : i18n.t("saveFailed"), Toast.LENGTH_LONG).show(); }
-            if (editSession == null && !isFinishing()) renderMain();
+            if (editSession == null && inlineEditProfile == null && !isFinishing()) renderMain();
         });
         profiles.clear();
         profiles.addAll(store.load());
@@ -251,19 +256,30 @@ public final class MainActivity extends Activity {
 
     private void showLegalUpdateIfNeeded() {
         if (isFinishing() || isDestroyed()) return;
-        if (LEGAL_ACK_VERSION.equals(getSharedPreferences("settings", MODE_PRIVATE).getString("legal_ack_version", ""))) return;
+        if (LEGAL_ACK_VERSION.equals(getSharedPreferences("settings", MODE_PRIVATE).getString("legal_ack_version", ""))) {
+            return;
+        }
         new AlertDialog.Builder(Ui.dialogContext(this)).setTitle(i18n.t("legalImportantUpdate"))
                 .setMessage(i18n.t("legalUpdateBody"))
                 .setNeutralButton(i18n.t("viewFullPolicy"), (d,w)->startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://meqrcode.cn/legal"))))
                 .setNegativeButton(i18n.t("later"), null)
-                .setPositiveButton(i18n.t("legalReadAndAgree"), (d,w)->getSharedPreferences("settings", MODE_PRIVATE).edit().putString("legal_ack_version", LEGAL_ACK_VERSION).apply()).show();
+                .setPositiveButton(i18n.t("legalReadAndAgree"), (d,w)->{
+                    getSharedPreferences("settings", MODE_PRIVATE).edit().putString("legal_ack_version", LEGAL_ACK_VERSION).apply();
+                }).show();
+    }
+
+    private void reportActivity() {
+        List<String> profileIDs = new ArrayList<>();
+        for (MeQrProfile profile : profiles) profileIDs.add(profile.id);
+        ActivityReporter.schedule(this, profileIDs);
     }
 
     void renderAnnouncement(AnnouncementManager manager) {
-        if (editSession == null && !isFinishing() && !isDestroyed()) renderMain();
+        if (editSession == null && inlineEditProfile == null && !isFinishing() && !isDestroyed()) renderMain();
     }
 
-    // Joined devices re-validate their binding once per launch; a revoked member loses its synced copy.
+    // 每次启动核验一次同步凭证。被引继下线时只在主页显示持久提示，
+    // 不删除本机卡片、不自动重建 profile（1.10.0 引继码要求）。
     private boolean syncAccessChecked;
 
     private void verifySyncAccess() {
@@ -271,53 +287,30 @@ public final class MainActivity extends Activity {
         syncAccessChecked = true;
         new Thread(() -> {
             ProfileSyncClient client = new ProfileSyncClient(this);
-            Map<String, String> revoked = new HashMap<>();
+            boolean revoked = false;
             for (MeQrProfile profile : new ArrayList<>(profiles)) {
                 org.json.JSONObject binding;
                 try { binding = client.secret(profile.id); } catch (Exception error) { continue; }
-                if (binding == null || "owner".equals(binding.optString("role"))) continue;
+                if (binding == null || binding.optString("token").isEmpty()) continue;
+                // 已经确认被引继下线的凭证不再反复探测；用户关闭 banner 后不会下次启动又弹。
+                if (binding.optBoolean("revoked", false)) continue;
                 try {
                     client.api(ProfileSyncClient.path(binding) + "/devices", "GET", binding.getString("token"), null);
                 } catch (ProfileSyncClient.Failure failure) {
-                    if (failure.status == 401 || failure.status == 403) {
-                        revoked.put(profile.id, binding.optString("token"));
+                    // request() 命中 403 revoked 时已写入持久标记；这里记录凭证状态并刷新主页。
+                    if (failure.revoked) {
+                        revoked = true;
+                        try { binding.put("revoked", true); client.saveSecret(profile.id, binding); }
+                        catch (Exception ignored) { }
                     }
                 } catch (Exception ignored) {
-                    // Network or server hiccup: keep the local copy and retry next launch.
+                    // 网络或服务端抖动：保留本地卡片，下次启动再检查。
                 }
             }
-            if (revoked.isEmpty()) return;
+            if (!revoked) return;
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed() || restoringBackup) return;
-                List<String> confirmedRevoked = new ArrayList<>();
-                for (Map.Entry<String, String> entry : revoked.entrySet()) {
-                    try {
-                        org.json.JSONObject current = client.secret(entry.getKey());
-                        if (current != null && !"owner".equals(current.optString("role")) && entry.getValue().equals(current.optString("token"))) {
-                            confirmedRevoked.add(entry.getKey());
-                        }
-                    } catch (Exception ignored) { }
-                }
-                List<MeQrProfile> retained = new ArrayList<>(profiles);
-                if (!retained.removeIf(profile -> confirmedRevoked.contains(profile.id))) return;
-                try {
-                    backupManager.preserveBeforeRevocation();
-                    store.save(retained);
-                } catch (IOException error) {
-                    toast(i18n.t("saveFailed"));
-                    return;
-                }
-                profiles.clear();
-                profiles.addAll(retained);
-                for (String id : confirmedRevoked) {
-                    try { client.saveSecret(id, null); } catch (Exception ignored) { }
-                }
                 renderMain();
-                new AlertDialog.Builder(Ui.dialogContext(this))
-                        .setTitle("同步已被主设备移除")
-                        .setMessage("主设备已取消本机的同步权限，本机上对应的同步卡片已自动删除。")
-                        .setPositiveButton(i18n.t("done"), null)
-                        .show();
             });
         }).start();
     }
@@ -325,6 +318,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        reportActivity();
         if (updateManager != null) {
             updateManager.onResume();
         }
@@ -332,19 +326,19 @@ public final class MainActivity extends Activity {
             announcementManager.refresh();
         }
         SupportTickets.refreshAlerts(this, i18n, () -> {
-            if (editSession == null && !isFinishing() && !isDestroyed()) renderMain();
+            if (editSession == null && inlineEditProfile == null && !isFinishing() && !isDestroyed()) renderMain();
         });
         getWindow().getDecorView().post(() -> {
             if (isFinishing() || isDestroyed()) return;
             try { TagReportOutbox.get(this).kick(); }
-            catch (Exception error) { Toast.makeText(this, new I18n(this).t("tagQueueSaveFailed"), Toast.LENGTH_LONG).show(); }
+            catch (Exception error) { Toast.makeText(this, i18n.t("tagQueueSaveFailed"), Toast.LENGTH_LONG).show(); }
             encounterStore().syncPendingSessions(null);
         });
     }
 
     void renderMain() {
         for (MeQrProfile profile : profiles) profile.reconcileTags(i18n.resolvedLanguage());
-        boolean immersive = !profiles.isEmpty() && !showingCardList;
+        boolean immersive = !profiles.isEmpty();
         if (currentPage >= profiles.size()) {
             currentPage = Math.max(0, profiles.size() - 1);
         }
@@ -352,26 +346,36 @@ public final class MainActivity extends Activity {
             currentPage = 0;
         }
         FrameLayout shell = new FrameLayout(this);
+        shell.setClipChildren(false);
         if (immersive) {
             shell.setBackgroundColor(Color.WHITE);
         } else {
             shell.setBackground(Ui.gradient(Ui.BG_TOP, Ui.BG, 0));
         }
         if (immersive) {
-            getWindow().setStatusBarColor(Color.WHITE);
+            getWindow().setStatusBarColor(Color.TRANSPARENT);
             getWindow().setNavigationBarColor(Color.WHITE);
-            if (Build.VERSION.SDK_INT >= 23) {
-                getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+            if (Build.VERSION.SDK_INT >= 29) {
+                getWindow().setStatusBarContrastEnforced(false);
             }
             addPageBackground(shell, profiles.get(currentPage));
+            // 壁纸连续铺到状态栏后方；图标明暗跟随壁纸顶部亮度
+            int flags = View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                    | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            if (pageBackgroundLight) flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            getWindow().getDecorView().setSystemUiVisibility(flags);
         } else {
             getWindow().setStatusBarColor(Ui.BG);
             getWindow().setNavigationBarColor(Ui.BG);
+            if (Build.VERSION.SDK_INT >= 29) {
+                getWindow().setStatusBarContrastEnforced(true);
+            }
             getWindow().getDecorView().setSystemUiVisibility(systemBarFlags());
         }
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
+        root.setClipChildren(false);
         root.setBackgroundColor(Color.TRANSPARENT);
 
         LinearLayout toolbar = new LinearLayout(this);
@@ -396,7 +400,6 @@ public final class MainActivity extends Activity {
                         ? cardTitle(profiles.get(currentPage)) + "  ·  " + (currentPage + 1) + "/" + profiles.size()
                         : cardTitle(profiles.get(currentPage))));
         subtitle.setSingleLine(true);
-        if (!immersive && !profiles.isEmpty()) subtitle.setText(i18n.t("cardList") + " · " + profiles.size());
         subtitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
         subtitle.setTextSize(13);
         subtitle.setTextColor(immersive ? Color.argb(190, 0, 0, 0) : Ui.MUTED);
@@ -429,37 +432,16 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         titleParams.setMargins(dp(20), 0, dp(20), dp(10));
         root.addView(titleBlock, titleParams);
+        addRevokedBanner(root);
         if (announcementManager != null && !announcementManager.summary().isEmpty()) {
-            TextView notice = new TextView(this);
-            notice.setText("🔔  " + announcementManager.summary());
-            notice.setMaxLines(2);
-            notice.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            notice.setTextColor(Ui.TEXT);
-            notice.setTextSize(13);
-            notice.setPadding(dp(16), dp(10), dp(16), dp(10));
-            notice.setBackground(Ui.rounded(Ui.SURFACE_2, dp(12)));
-            notice.setOnClickListener(v -> announcementManager.open());
-            LinearLayout.LayoutParams noticeParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            noticeParams.setMargins(dp(16), 0, dp(16), dp(8));
-            root.addView(notice, noticeParams);
+            addBannerRow(root, "🔔  " + announcementManager.summary(), () -> announcementManager.open());
         }
         String ticketAlert = SupportTickets.alertText(this);
         if (ticketAlert != null && !ticketAlert.isEmpty()) {
-            TextView ticketNotice = new TextView(this);
-            ticketNotice.setText("🎫  " + ticketAlert);
-            ticketNotice.setMaxLines(2);
-            ticketNotice.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            ticketNotice.setTextColor(Ui.TEXT);
-            ticketNotice.setTextSize(13);
-            ticketNotice.setPadding(dp(16), dp(10), dp(16), dp(10));
-            ticketNotice.setBackground(Ui.rounded(Ui.SURFACE_2, dp(12)));
-            ticketNotice.setOnClickListener(v -> {
+            addBannerRow(root, "🎫  " + ticketAlert, () -> {
                 SupportTickets.clearAlert(this);
                 SupportTickets.show(this, i18n);
             });
-            LinearLayout.LayoutParams ticketParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            ticketParams.setMargins(dp(16), 0, dp(16), dp(8));
-            root.addView(ticketNotice, ticketParams);
         }
 
 
@@ -467,6 +449,7 @@ public final class MainActivity extends Activity {
             root.addView(pageView(profiles.get(currentPage), currentPage),
                     new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         } else {
+            // 空状态：没有卡片时只显示引导页（卡片列表功能已移除，与 iOS 对齐）。
             ScrollView scroll = new ScrollView(this);
             scroll.setFillViewport(true);
             list = new LinearLayout(this);
@@ -474,32 +457,68 @@ public final class MainActivity extends Activity {
             list.setPadding(dp(16), dp(8), dp(16), dp(108));
             scroll.addView(list);
             root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
-            if (profiles.isEmpty()) renderEmptyState();
-            else {
-                for (int index = 0; index < profiles.size(); index++) {
-                    final int selected = index;
-                    Button cardRow = actionButton(cardTitle(profiles.get(index)));
-                    cardRow.setTextColor(Ui.TEXT);
-                    cardRow.setBackground(rounded(Ui.SURFACE_2, dp(8)));
-                    cardRow.setSingleLine(true);
-                    cardRow.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                    cardRow.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
-                    cardRow.setPadding(dp(16), 0, dp(16), 0);
-                    android.graphics.drawable.Drawable chevron = getDrawable(R.drawable.ic_chevron_right).mutate();
-                    chevron.setTint(Ui.MUTED);
-                    chevron.setBounds(0, 0, dp(24), dp(24));
-                    cardRow.setCompoundDrawablesRelative(null, null, chevron, null);
-                    cardRow.setOnClickListener(v -> { currentPage = selected; showingCardList = false; renderMain(); });
-                    LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56));
-                    rowParams.bottomMargin = dp(8);
-                    list.addView(cardRow, rowParams);
-                }
-            }
+            renderEmptyState();
         }
 
         shell.addView(root, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         setContentView(shell);
+    }
+
+    private void addBannerRow(LinearLayout root, String text, Runnable onClick) {
+        TextView banner = new TextView(this);
+        banner.setText(text);
+        banner.setMaxLines(2);
+        banner.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        banner.setTextColor(Ui.TEXT);
+        banner.setTextSize(13);
+        banner.setPadding(dp(16), dp(10), dp(16), dp(10));
+        banner.setBackground(Ui.rounded(Ui.SURFACE_2, dp(12)));
+        banner.setOnClickListener(v -> onClick.run());
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.setMargins(dp(16), 0, dp(16), dp(8));
+        root.addView(banner, params);
+    }
+
+    /** 引继下线提示：持久保存，关闭后才会消失；只提供重新绑定，不自动重建 profile。 */
+    private void addRevokedBanner(LinearLayout root) {
+        if (!ProfileSyncClient.hasRevokedBanner(this)) return;
+        LinearLayout banner = new LinearLayout(this);
+        banner.setOrientation(LinearLayout.VERTICAL);
+        banner.setPadding(dp(16), dp(11), dp(10), dp(4));
+        banner.setBackground(rounded(Ui.SURFACE_2, dp(12),
+                Color.argb(110, 230, 150, 60), dp(1)));
+
+        TextView message = Ui.text(this, i18n.t("recoveryRevokedBanner"), Ui.TEXT, 13);
+        message.setLineSpacing(dp(3), 1f);
+        banner.addView(message, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        LinearLayout actions = new LinearLayout(this);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        actions.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        TextView rebind = Ui.boldText(this, i18n.t("recoveryRebind"), Ui.TEAL, 13);
+        rebind.setPadding(dp(10), dp(8), dp(10), dp(8));
+        rebind.setClickable(true);
+        rebind.setFocusable(true);
+        rebind.setOnClickListener(v -> new ProfileSyncScreen(this, profiles, store,
+                this::renderMain, true).show());
+        actions.addView(rebind);
+        TextView close = Ui.text(this, i18n.t("recoveryBannerClose"), Ui.MUTED, 13);
+        close.setPadding(dp(10), dp(8), dp(10), dp(8));
+        close.setClickable(true);
+        close.setFocusable(true);
+        close.setOnClickListener(v -> {
+            ProfileSyncClient.clearRevoked(this);
+            renderMain();
+        });
+        actions.addView(close);
+        banner.addView(actions);
+
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.setMargins(dp(16), 0, dp(16), dp(8));
+        root.addView(banner, params);
     }
 
     private void addMainToolbarAction(LinearLayout toolbar, String icon, String label,
@@ -561,6 +580,12 @@ public final class MainActivity extends Activity {
         Button add = filledButton(i18n.t("add"));
         add.setOnClickListener(v -> showEditor(null));
         empty.addView(add, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
+        Button recover = quietButton(i18n.t("recoveryRecoverEntry"));
+        recover.setOnClickListener(v -> RecoveryCodeSheet.showRecover(this, profiles, store, this::renderMain));
+        LinearLayout.LayoutParams recoverParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(48));
+        recoverParams.setMargins(0, dp(10), 0, 0);
+        empty.addView(recover, recoverParams);
 
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         params.setMargins(0, dp(88), 0, 0);
@@ -576,25 +601,25 @@ public final class MainActivity extends Activity {
 
         final int[] selectedQr = new int[]{0};
         final boolean[] showingBack = new boolean[]{false};
+        final boolean editingDecorations = profile == inlineEditProfile;
+        final CardDecorationLayer[] decorationLayer = new CardDecorationLayer[1];
 
         ImageView card = new ImageView(this);
         card.setAdjustViewBounds(true);
         card.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        card.setImageBitmap(CardRenderer.render(profile, i18n, 900, selectedQr[0]));
+        final CardRenderer.EditRender editRender = editingDecorations
+                ? CardRenderer.renderForEdit(profile, i18n, 900, selectedQr[0])
+                : null;
+        card.setImageBitmap(editingDecorations ? editRender.bitmap : CardRenderer.renderBare(profile, i18n, 900, selectedQr[0]));
         card.setContentDescription(i18n.t("viewBack"));
         card.setClickable(true);
-        card.setOnLongClickListener(view -> {
-            if (profile.subtitle == null || profile.subtitle.trim().isEmpty()) return false;
-            showFullBio(profile);
-            return true;
-        });
+        if (!editingDecorations) {
 
         Runnable renderCard = () -> {
             card.setImageBitmap(showingBack[0]
-                    ? CardRenderer.renderBack(profile, i18n, 900)
-                    : CardRenderer.render(profile, i18n, 900, selectedQr[0]));
-            card.setContentDescription(i18n.t(showingBack[0] ? "viewFront" : "viewBack")
-                    + (showingBack[0] ? ". " + i18n.t("viewFullBio") : ""));
+                    ? CardRenderer.renderBackBare(profile, i18n, 900)
+                    : CardRenderer.renderBare(profile, i18n, 900, selectedQr[0]));
+            card.setContentDescription(i18n.t(showingBack[0] ? "viewFront" : "viewBack"));
         };
 
         GestureDetector detector = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
@@ -613,11 +638,6 @@ public final class MainActivity extends Activity {
                 inverse.mapPoints(position);
                 if (position[0] < 0 || position[1] < 0
                         || position[0] >= drawable.getIntrinsicWidth() || position[1] >= drawable.getIntrinsicHeight()) return true;
-                if (showingBack[0] && CardRenderer.bioHitRect(drawable.getIntrinsicWidth()).contains(position[0], position[1])
-                        && profile.subtitle != null && !profile.subtitle.trim().isEmpty()) {
-                    showFullBio(profile);
-                    return true;
-                }
                 if (!showingBack[0] && profile.qrItems.size() > 1 && card.getWidth() > 0) {
                     float scale = 900f / drawable.getIntrinsicWidth();
                     float bx = position[0] * scale;
@@ -663,17 +683,38 @@ public final class MainActivity extends Activity {
             }
             return true;
         });
+        }
 
         LinearLayout cardHolder = new LinearLayout(this);
         cardHolder.setGravity(Gravity.CENTER);
         cardHolder.addView(card, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         FrameLayout cardFrame = new FrameLayout(this);
-        cardFrame.setClipChildren(true);
+        // Stickers draw past the card edge instead of inflating the card bitmap.
+        cardFrame.setClipChildren(false);
         cardFrame.addView(cardHolder, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        if (editingDecorations && editRender != null) {
+            cardFrame.addView(new CardDecorationOverlay(this, i18n, profile, editRender.bitmap, editRender.zones,
+                    new CardDecorationOverlay.Callbacks() {
+                        @Override public void onCommit() { persistProfiles(); }
+                        @Override public void onDone() {
+                            inlineEditProfile = null;
+                            renderMain();
+                        }
+                    }), new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        } else if (!profile.cardDecorations.isEmpty()) {
+            int cardWidth = 900;
+            int cardHeight = card.getDrawable() == null ? cardWidth : card.getDrawable().getIntrinsicHeight();
+            decorationLayer[0] = new CardDecorationLayer(this, profile, cardWidth, cardHeight);
+            cardFrame.addView(decorationLayer[0],
+                    new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        }
+        page.setClipChildren(false);
+        page.setClipToPadding(false);
         page.addView(cardFrame, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
 
-        if (profiles.size() > 1) {
+        if (profiles.size() > 1 && !editingDecorations) {
             LinearLayout dots = new LinearLayout(this);
             dots.setOrientation(LinearLayout.HORIZONTAL);
             dots.setGravity(Gravity.CENTER);
@@ -746,6 +787,64 @@ public final class MainActivity extends Activity {
         page.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
 
         form.addView(section(i18n.t("preview")));
+        buildEditorPreviewPanel(form);
+
+        form.addView(section(i18n.t("profileName")));
+        buildEditorInfoPanel(form);
+
+        form.addView(section(i18n.t("template")));
+        buildEditorTemplatePanel(form);
+
+        form.addView(section(i18n.t("platformCards")));
+        editSession.qrItemsPanel = new LinearLayout(this);
+        editSession.qrItemsPanel.setOrientation(LinearLayout.VERTICAL);
+        form.addView(editSession.qrItemsPanel);
+        rebuildQrItemsPanel();
+        Button addPlatform = filledButton("＋ " + i18n.t("addPlatform"));
+        addPlatform.setOnClickListener(v -> {
+            editSession.profile.qrItems.add(new MeQrItem());
+            editSession.selectedQrIndex = editSession.profile.qrItems.size() - 1;
+            rebuildQrItemsPanel();
+            updatePreview();
+        });
+        LinearLayout.LayoutParams addPlatformParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52));
+        addPlatformParams.setMargins(0, dp(10), 0, 0);
+        form.addView(addPlatform, addPlatformParams);
+
+        form.addView(section(i18n.t("tags")));
+        form.addView(createTagInput(null));
+
+        form.addView(section(i18n.t("tagColors")));
+        editSession.tagColorPanel = new LinearLayout(this);
+        editSession.tagColorPanel.setOrientation(LinearLayout.VERTICAL);
+        form.addView(editSession.tagColorPanel);
+        rebuildTagColorPanel();
+        rebuildSelectedTagChips(editSession.tagChips);
+
+        form.addView(section(i18n.t("avatar")));
+        buildEditorImagePanels(form);
+
+        TextView decorationHeader = section(i18n.t("cardDecorations"));
+        editSession.decorationHeader = decorationHeader;
+        form.addView(decorationHeader);
+        buildEditorDecorationPanel(form, dialog);
+
+        form.addView(section(i18n.t("appearance")));
+        buildEditorAppearancePanel(form);
+        attachPreviewUpdates();
+
+        dialog.setContentView(page);
+        handleDialogBack(dialog, () -> confirmDiscard(() -> { clearEditorDraft(); dialog.dismiss(); }));
+        dialog.setOnDismissListener(d -> {
+            cancelPendingPreview();
+            editingProfile = null;
+            editSession = null;
+        });
+        dialog.show();
+        Ui.fullscreenDialogWindow(dialog, Ui.BG, Ui.BG, systemBarFlags());
+    }
+
+    private void buildEditorPreviewPanel(LinearLayout form) {
         LinearLayout previewPanel = panel();
         previewPanel.setGravity(Gravity.CENTER);
         editSession.preview = new ImageView(this);
@@ -754,8 +853,9 @@ public final class MainActivity extends Activity {
         editSession.preview.setImageBitmap(CardRenderer.render(editSession.profile, i18n, 720, editSession.selectedQrIndex));
         previewPanel.addView(editSession.preview, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(360)));
         form.addView(previewPanel);
+    }
 
-        form.addView(section(i18n.t("profileName")));
+    private void buildEditorInfoPanel(LinearLayout form) {
         LinearLayout infoPanel = panel();
 
         editSession.name = field(i18n.t("profileName"), editSession.profile.name, false);
@@ -766,8 +866,9 @@ public final class MainActivity extends Activity {
         infoPanel.addView(editSession.subtitle);
         infoPanel.addView(Ui.text(this, i18n.t("bioDisplayHint"), Ui.MUTED, 12));
         form.addView(infoPanel);
+    }
 
-        form.addView(section(i18n.t("template")));
+    private void buildEditorTemplatePanel(LinearLayout form) {
         LinearLayout templatePanel = panel();
         LinearLayout templateControl = new LinearLayout(this);
         templateControl.setOrientation(LinearLayout.HORIZONTAL);
@@ -807,45 +908,15 @@ public final class MainActivity extends Activity {
         templatePanel.addView(editSession.passSubtitle);
         templatePanel.addView(passHint);
         form.addView(templatePanel);
+    }
 
-        form.addView(section(i18n.t("platformCards")));
-        editSession.qrItemsPanel = new LinearLayout(this);
-        editSession.qrItemsPanel.setOrientation(LinearLayout.VERTICAL);
-        form.addView(editSession.qrItemsPanel);
-        rebuildQrItemsPanel();
-        Button addPlatform = filledButton("＋ " + i18n.t("addPlatform"));
-        addPlatform.setOnClickListener(v -> {
-            editSession.profile.qrItems.add(new MeQrItem());
-            editSession.selectedQrIndex = editSession.profile.qrItems.size() - 1;
-            rebuildQrItemsPanel();
-            updatePreview();
-        });
-        LinearLayout.LayoutParams addPlatformParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52));
-        addPlatformParams.setMargins(0, dp(10), 0, 0);
-        form.addView(addPlatform, addPlatformParams);
-
-        form.addView(section(i18n.t("tags")));
-        form.addView(createTagInput(null));
-
-        form.addView(section(i18n.t("tagColors")));
-        editSession.tagColorPanel = new LinearLayout(this);
-        editSession.tagColorPanel.setOrientation(LinearLayout.VERTICAL);
-        form.addView(editSession.tagColorPanel);
-        rebuildTagColorPanel();
-        rebuildSelectedTagChips(editSession.tagChips);
-
-        form.addView(section(i18n.t("avatar")));
+    private void buildEditorImagePanels(LinearLayout form) {
         LinearLayout avatarPanel = panel();
         Button avatar = actionButton(i18n.t("chooseImage"));
         avatar.setOnClickListener(v -> chooseImage(PICK_AVATAR));
         avatarPanel.addView(avatar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
         avatarPanel.addView(separator());
-        Button removeAvatar = quietButton(i18n.t("removeImage"));
-        removeAvatar.setOnClickListener(v -> {
-            editSession.profile.avatarPath = "";
-            updatePreview();
-            toast(i18n.t("done"));
-        });
+        Button removeAvatar = removeImageButton(i18n.t("removeImage"), () -> editSession.profile.avatarPath = "");
         avatarPanel.addView(removeAvatar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)));
         form.addView(avatarPanel);
 
@@ -855,28 +926,56 @@ public final class MainActivity extends Activity {
         background.setOnClickListener(v -> chooseImage(PICK_BACKGROUND));
         backgroundPanel.addView(background, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
         backgroundPanel.addView(separator());
-        Button removeBackground = quietButton(i18n.t("removeImage"));
-        removeBackground.setOnClickListener(v -> {
-            editSession.profile.backgroundPath = "";
-            updatePreview();
-            toast(i18n.t("done"));
-        });
+        Button removeBackground = removeImageButton(i18n.t("removeImage"), () -> editSession.profile.backgroundPath = "");
         backgroundPanel.addView(removeBackground, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)));
         backgroundPanel.addView(separator());
         Button banner = actionButton(i18n.t("bannerImage") + " · " + i18n.t("chooseImage"));
         banner.setOnClickListener(v -> chooseImage(PICK_BANNER));
         backgroundPanel.addView(banner, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
         backgroundPanel.addView(separator());
-        Button removeBanner = quietButton(i18n.t("removeImage") + " · " + i18n.t("bannerImage"));
-        removeBanner.setOnClickListener(v -> {
-            editSession.profile.bannerPath = "";
-            updatePreview();
-            toast(i18n.t("done"));
-        });
+        Button removeBanner = removeImageButton(i18n.t("removeImage") + " · " + i18n.t("bannerImage"),
+                () -> editSession.profile.bannerPath = "");
         backgroundPanel.addView(removeBanner, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)));
         form.addView(backgroundPanel);
+    }
 
-        form.addView(section(i18n.t("appearance")));
+    private void buildEditorDecorationPanel(LinearLayout form, Dialog dialog) {
+        LinearLayout decorationPanel = panel();
+        decorationPanel.addView(panelLabel(i18n.t("cardDecorationsHint")));
+        decorationPanel.addView(panelLabel(i18n.t("cardDecorationHomeHint")));
+        Button editOnCard = actionButton(i18n.t("cardDecorationOnCard"));
+        editSession.decorationOnCard = editOnCard;
+        editOnCard.setOnClickListener(v -> {
+            MeQrProfile target = editingProfile;
+            if (target == null) return;
+            // Carry the draft's decoration edits onto the saved card before going
+            // inline. Copy first: with a restored draft the draft IS the target.
+            List<CardDecoration> carried = new ArrayList<>();
+            for (CardDecoration draft : editSession.profile.cardDecorations) {
+                CardDecoration copy = new CardDecoration(draft.slot, draft.imagePath, draft.rotation, draft.scale);
+                if (draft.hasPosition()) copy.setPosition(draft.x, draft.y);
+                carried.add(copy);
+            }
+            target.cardDecorations.clear();
+            target.cardDecorations.addAll(carried);
+            try { store.save(profiles); }
+            catch (IOException error) { toast(i18n.t("saveFailed")); return; }
+            int targetPage = profiles.indexOf(target);
+            if (targetPage < 0) return;
+            currentPage = targetPage;
+            inlineEditProfile = target;
+            dialog.dismiss();
+            renderMain();
+        });
+        decorationPanel.addView(editOnCard, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)));
+        editSession.decorationControls = new LinearLayout(this);
+        editSession.decorationControls.setOrientation(LinearLayout.VERTICAL);
+        decorationPanel.addView(editSession.decorationControls);
+        rebuildDecorationControls();
+        form.addView(decorationPanel);
+    }
+
+    private void buildEditorAppearancePanel(LinearLayout form) {
         LinearLayout appearancePanel = panel();
         editSession.textColor = addColorRow(appearancePanel, i18n.t("textColor"), editSession.profile.textColor);
         appearancePanel.addView(separator());
@@ -930,37 +1029,41 @@ public final class MainActivity extends Activity {
         android.widget.Switch glassToggle = new android.widget.Switch(this);
         glassToggle.setContentDescription(i18n.t("glassEffect"));
         glassToggle.setChecked(editSession.profile.cardGlassEnabled);
+        LinearLayout glassControls = new LinearLayout(this);
+        glassControls.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout strengthControls = new LinearLayout(this);
+        strengthControls.setOrientation(LinearLayout.VERTICAL);
+        TextView strengthValue = panelLabel(i18n.t("glassStrength") + ": "
+                + Math.round(editSession.profile.resolvedCardGlassStrength() * 100) + "%");
+        strengthControls.addView(strengthValue);
+        SeekBar strength = new SeekBar(this);
+        styleSeek(strength);
+        strength.setMax(20);
+        strength.setProgress(Math.round(editSession.profile.resolvedCardGlassStrength() * 20));
+        strength.setContentDescription(i18n.t("glassStrength"));
+        strength.setOnSeekBarChangeListener(simpleSeek(value -> {
+            editSession.profile.cardGlassStrength = value / 20f;
+            strengthValue.setText(String.format(java.util.Locale.getDefault(), "%s: %d%%", i18n.t("glassStrength"), value * 5));
+            schedulePreview();
+        }));
+        strengthControls.addView(strength);
+        strengthControls.setVisibility(editSession.profile.cardGlassEnabled ? View.VISIBLE : View.GONE);
         glassToggle.setOnCheckedChangeListener((button, checked) -> {
             editSession.profile.cardGlassEnabled = checked;
+            strengthControls.setVisibility(checked ? View.VISIBLE : View.GONE);
             updatePreview();
         });
         glassRow.addView(glassToggle, new LinearLayout.LayoutParams(dp(84), dp(42)));
-        editSession.glassToggleRow = glassRow;
-        glassRow.setVisibility(rhodesSelected ? View.VISIBLE : View.GONE);
-        appearancePanel.addView(glassRow);
+        glassControls.addView(glassRow);
+        glassControls.addView(strengthControls);
+        editSession.glassToggleRow = glassControls;
+        glassControls.setVisibility("rhodes".equals(editSession.profile.template) ? View.VISIBLE : View.GONE);
+        appearancePanel.addView(glassControls);
         form.addView(appearancePanel);
-        attachPreviewUpdates();
-
-        dialog.setContentView(page);
-        handleDialogBack(dialog, () -> confirmDiscard(() -> { clearEditorDraft(); dialog.dismiss(); }));
-        dialog.setOnDismissListener(d -> {
-            cancelPendingPreview();
-            editingProfile = null;
-            editSession = null;
-        });
-        dialog.show();
-        Window window = dialog.getWindow();
-        if (window != null) {
-            window.setBackgroundDrawable(new ColorDrawable(Ui.BG));
-            window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
-            window.setStatusBarColor(Ui.BG);
-            window.setNavigationBarColor(Ui.BG);
-            window.getDecorView().setSystemUiVisibility(systemBarFlags());
-            window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
-        }
     }
 
     private boolean saveEdit() {
+        if (editSession != null && editSession.importingDecoration) return false;
         if (!commitTagDraft()) return false;
         MeQrProfile profile = editSession.profile;
         applyEditFields(profile);
@@ -991,21 +1094,30 @@ public final class MainActivity extends Activity {
         }
         try { store.save(updated); }
         catch (IOException error) { toast(i18n.t("saveFailed")); return false; }
+        // 主编辑器已保存最新样式，清掉分享卡富文本草稿，防止取消样式后旧草稿复活（H-08）。
+        new ShareCardState(this).clearRichText(profile.id);
         clearEditorDraft();
         profiles.clear();
         profiles.addAll(updated);
         currentPage = profiles.indexOf(profile);
-        showingCardList = false;
         renderMain();
         return true;
     }
 
     private void applyEditFields(MeQrProfile profile) {
-        if (editSession.name != null) {
-            profile.name = value(editSession.name, i18n.t("appName"));
+        if (editSession.nameRichEditor != null) {
+            RichText rich = editSession.nameRichEditor.getRichText();
+            if (rich.plainText().trim().isEmpty()) {
+                rich = RichText.plain(i18n.t("appName"), true);
+            }
+            profile.setRichName(rich);
+        } else if (editSession.name != null) {
+            profile.setPlainName(value(editSession.name, i18n.t("appName")));
         }
-        if (editSession.subtitle != null) {
-            profile.subtitle = value(editSession.subtitle, "");
+        if (editSession.subtitleRichEditor != null) {
+            profile.setRichSubtitle(editSession.subtitleRichEditor.getRichText());
+        } else if (editSession.subtitle != null) {
+            profile.setPlainSubtitle(value(editSession.subtitle, ""));
         }
         if (editSession.passSubtitle != null) {
             profile.passSubtitle = limitPassSubtitle(value(editSession.passSubtitle, ""));
@@ -1072,6 +1184,23 @@ public final class MainActivity extends Activity {
         row.addView(weightButton, new LinearLayout.LayoutParams(dp(44), dp(44)));
 
         TagPair pair = editSession.profile.tagPair(tag);
+        if (pair == null) {
+            Button white = smallButton(i18n.t("tagWhiteBackground"));
+            white.setSelected(OrdinaryTagStyle.isWhite(editSession.profile, tag));
+            white.setTextColor(white.isSelected() ? Ui.TEAL : Ui.TEXT);
+            white.setContentDescription(i18n.t("tagWhiteBackground") + " " + tag);
+            white.setOnClickListener(view -> {
+                TagReference reference = editSession.profile.referenceFor(tag);
+                if (reference == null) {
+                    reference = new TagReference(tag);
+                    editSession.profile.tagReferences.add(reference);
+                }
+                reference.appearance = OrdinaryTagStyle.isWhite(editSession.profile, tag) ? "filled" : "white";
+                rebuildTagColorPanel();
+                schedulePreview();
+            });
+            row.addView(white, new LinearLayout.LayoutParams(dp(58), dp(44)));
+        }
         if (pair != null) {
             Button swap = smallButton("↔");
             swap.setPadding(0, 0, 0, 0);
@@ -1090,25 +1219,17 @@ public final class MainActivity extends Activity {
 
         View swatch = new View(this);
         int[] colors = editSession.profile.tagColors(tag);
-        swatch.setBackground(new TagSegmentDrawable(colors, dp(10), pair != null && pair.isCB() ? dp(2) : 0));
+        swatch.setBackground(selectedTagDrawable(tag, colors, dp(10)));
         LinearLayout.LayoutParams swatchParams = new LinearLayout.LayoutParams(dp(40), dp(24));
         swatchParams.setMargins(dp(8), 0, dp(8), 0);
         row.addView(swatch, swatchParams);
 
-        boolean presetMulti = false;
-        boolean presetSingle = false;
-        if (presetSingle) {
-            TextView presetLabel = Ui.text(this, i18n.t("presetColor"), Ui.MUTED, 13);
-            presetLabel.setGravity(Gravity.CENTER);
-            row.addView(presetLabel, new LinearLayout.LayoutParams(dp(72), dp(36)));
-        } else {
-            String actionLabel = pair != null ? pair.kind : colors.length > 1 ? i18n.t("mixedColor") : i18n.t("solidColor");
-            Button edit = smallButton(actionLabel);
-            edit.setTextColor(Ui.SKY);
-            edit.setBackground(rounded(Color.argb(22, 161, 209, 234), dp(9), Color.argb(90, 161, 209, 234), dp(1)));
-            edit.setOnClickListener(v -> showTagColorEditor(tag));
-            row.addView(edit, new LinearLayout.LayoutParams(dp(72), dp(36)));
-        }
+        String actionLabel = pair != null ? pair.kind : colors.length > 1 ? i18n.t("mixedColor") : i18n.t("solidColor");
+        Button edit = smallButton(actionLabel);
+        edit.setTextColor(Ui.SKY);
+        edit.setBackground(rounded(Color.argb(22, 161, 209, 234), dp(9), Color.argb(90, 161, 209, 234), dp(1)));
+        edit.setOnClickListener(v -> showTagColorEditor(tag));
+        row.addView(edit, new LinearLayout.LayoutParams(dp(72), dp(36)));
 
         row.setMinimumHeight(dp(56));
         parent.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -1602,9 +1723,14 @@ public final class MainActivity extends Activity {
         String raw = editSession.tags.getText().toString();
         if (raw.trim().isEmpty()) return true;
         List<String> selected = currentTags(), remaining = new ArrayList<>();
+        boolean rejected = false;
         for (String part : raw.split("[\\n\\r,，]+")) {
             String tag = part.trim();
             if (tag.isEmpty()) continue;
+            if (RemoteTagCatalog.entryFor(tag) == null && TagPair.isSensitiveCN(tag)) {
+                rejected = true;
+                continue;
+            }
             String key = CardTagIndex.canonicalKey(tag);
             boolean duplicate = false;
             for (String existing : selected) if (CardTagIndex.canonicalKey(existing).equals(key)) duplicate = true;
@@ -1618,8 +1744,9 @@ public final class MainActivity extends Activity {
         editSession.tags.setSelection(editSession.tags.length());
         editSession.committingTags = false;
         writeTags(selected);
-        if (!remaining.isEmpty()) toast(i18n.t("tagLimitReached"));
-        return remaining.isEmpty();
+        if (rejected) toast(i18n.t("tagSensitiveInput"));
+        else if (!remaining.isEmpty()) toast(i18n.t("tagLimitReached"));
+        return !rejected && remaining.isEmpty();
     }
 
     private boolean appendTag(String tag) {
@@ -1734,8 +1861,8 @@ public final class MainActivity extends Activity {
         Runnable refresh = () -> {
             colorRows.setVisibility(mode[0].equals("custom") ? View.VISIBLE : View.GONE);
             int[] rendered = editSession.profile.tagColors(tag, CardTagColorPalette.encodeMode(mode[0], colors));
-            preview.setBackground(tagColorDrawable(rendered, dp(14)));
-            new TagTextContrast(rendered).apply(preview);
+            preview.setBackground(selectedTagDrawable(tag, rendered, dp(14)));
+            OrdinaryTagStyle.apply(preview, editSession.profile, tag, rendered);
             for (Button button : buttons) {
                 boolean selected = mode[0].equals(button.getTag());
                 button.setSelected(selected);
@@ -1772,76 +1899,14 @@ public final class MainActivity extends Activity {
         styleAlert(dialog);
     }
 
-    private void showPresetTagColorEditor(String tag) {
-        String existingOverride = editSession.profile.tagColorOverrides.get(tag);
-        boolean[] solid = new boolean[]{CardTagColorPalette.isSolidOverride(existingOverride)};
-        int[] presetColors = CardTagColorPalette.presetColorsFor(tag);
-
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(18), dp(10), dp(18), dp(12));
-        root.setBackgroundColor(Ui.BG);
-
-        TextView preview = Ui.boldText(this, "# " + tag, Color.WHITE, 14);
-        preview.setGravity(Gravity.CENTER);
-        preview.setBackground(tagColorDrawable(solid[0]
-                ? new int[]{presetColors[0]}
-                : presetColors, dp(12)));
-        root.addView(preview, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)));
-
-        LinearLayout modes = new LinearLayout(this);
-        modes.setOrientation(LinearLayout.HORIZONTAL);
-        modes.setPadding(dp(4), dp(4), dp(4), dp(4));
-        modes.setBackground(rounded(Ui.SURFACE_2, dp(10), Ui.BORDER, dp(1)));
-        Button mixed = templateButton(i18n.t("mixedColor"), !solid[0]);
-        Button single = templateButton(i18n.t("solidColor"), solid[0]);
-        Runnable refresh = () -> {
-            styleTemplateButtons(solid[0] ? single : mixed, solid[0] ? mixed : single);
-            preview.setBackground(tagColorDrawable(solid[0]
-                    ? new int[]{presetColors[0]}
-                    : presetColors, dp(12)));
-        };
-        mixed.setOnClickListener(v -> {
-            solid[0] = false;
-            refresh.run();
-        });
-        single.setOnClickListener(v -> {
-            solid[0] = true;
-            refresh.run();
-        });
-        modes.addView(mixed, new LinearLayout.LayoutParams(0, dp(44), 1));
-        LinearLayout.LayoutParams singleParams = new LinearLayout.LayoutParams(0, dp(44), 1);
-        singleParams.setMargins(dp(6), 0, 0, 0);
-        modes.addView(single, singleParams);
-        LinearLayout.LayoutParams modeParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        modeParams.setMargins(0, dp(14), 0, 0);
-        root.addView(modes, modeParams);
-
-        AlertDialog dialog = new AlertDialog.Builder(Ui.dialogContext(this))
-                .setTitle(i18n.t("editTagColors"))
-                .setView(root)
-                .setNegativeButton(i18n.t("cancel"), null)
-                .setPositiveButton(i18n.t("save"), (choiceDialog, which) -> {
-                    if (solid[0]) {
-                        editSession.profile.tagColorOverrides.put(tag, CardTagColorPalette.solidOverrideValue());
-                    } else {
-                        editSession.profile.tagColorOverrides.remove(tag);
-                    }
-                    rebuildTagColorPanel();
-                    updatePreview();
-                })
-                .show();
-        styleAlert(dialog);
-    }
-
     private void rebuildTagColorEditorRows(LinearLayout container, List<String> colors, String tag,
                                            boolean[] usePreset, TextView preview, java.util.Map<String, String> pendingCopies) {
         container.removeAllViews();
         int[] previewColors = usePreset[0]
                 ? CardTagColorPalette.colorsFor(tag, null)
                 : CardTagColorPalette.colorsFor(tag, CardTagColorPalette.encodeColors(colors));
-        preview.setBackground(tagColorDrawable(previewColors, dp(12)));
-        new TagTextContrast(previewColors).apply(preview);
+        preview.setBackground(selectedTagDrawable(tag, previewColors, dp(12)));
+        OrdinaryTagStyle.apply(preview, editSession.profile, tag, previewColors);
 
         for (int index = 0; index < colors.size(); index++) {
             int colorIndex = index;
@@ -1917,9 +1982,9 @@ public final class MainActivity extends Activity {
                         colors.set(colorIndex, normalized);
                         usePreset[0] = false;
                         swatch.setBackground(rounded(Color.parseColor(normalized), dp(10), Color.WHITE, dp(1)));
-                        preview.setBackground(tagColorDrawable(CardTagColorPalette.colorsFor(tag,
+                        preview.setBackground(selectedTagDrawable(tag, CardTagColorPalette.colorsFor(tag,
                                 CardTagColorPalette.encodeColors(colors)), dp(12)));
-                        new TagTextContrast(CardTagColorPalette.colorsFor(tag, CardTagColorPalette.encodeColors(colors))).apply(preview);
+                        OrdinaryTagStyle.apply(preview, editSession.profile, tag, CardTagColorPalette.colorsFor(tag, CardTagColorPalette.encodeColors(colors)));
                     }
                 }
                 @Override public void afterTextChanged(Editable s) { }
@@ -2213,32 +2278,18 @@ public final class MainActivity extends Activity {
         return new TagSegmentDrawable(safeColors, radius);
     }
 
-    private List<String> parseTags(String raw) {
-        List<String> tags = new ArrayList<>();
-        List<String> keys = new ArrayList<>();
-        if (raw == null || raw.isEmpty()) {
-            return tags;
-        }
-        for (String part : raw.split("[\\n\\r,，]+", -1)) {
-            String tag = part == null ? "" : part.trim();
-            String key = CardTagIndex.canonicalKey(tag);
-            if (!tag.isEmpty() && !keys.contains(key)) {
-                tags.add(tag);
-                keys.add(key);
-            }
-            if (tags.size() >= MeQrProfile.MAX_TAGS) {
-                break;
-            }
-        }
-        return tags;
-    }
-
     private int contrastTextOn(int color) {
         int red = Color.red(color);
         int green = Color.green(color);
         int blue = Color.blue(color);
         double luminance = 0.2126 * red + 0.7152 * green + 0.0722 * blue;
         return luminance > 150 ? Color.rgb(20, 20, 20) : Color.WHITE;
+    }
+
+    private android.graphics.drawable.Drawable selectedTagDrawable(String tag, int[] colors, int radius) {
+        boolean white = OrdinaryTagStyle.isWhite(editSession.profile, tag);
+        int[] outline = white ? OrdinaryTagStyle.outlineColors(colors) : colors;
+        return new TagSegmentDrawable(outline, radius, white ? dp(2) : 0);
     }
 
     private void rebuildSelectedTagChips(LinearLayout container) {
@@ -2252,14 +2303,16 @@ public final class MainActivity extends Activity {
             String tag = tags.get(index);
             int[] colors = editSession.profile.tagColors(tag);
             TagTextContrast ink = new TagTextContrast(colors);
-            int textColor = ink.foreground;
+            int textColor = OrdinaryTagStyle.isWhite(editSession.profile, tag)
+                    ? OrdinaryTagStyle.textColor(editSession.profile, tag, colors) : ink.foreground;
 
             LinearLayout chip = new LinearLayout(this);
             chip.setOrientation(LinearLayout.HORIZONTAL);
             chip.setGravity(Gravity.CENTER_VERTICAL);
             chip.setPadding(dp(8), 0, dp(2), 0);
             TagPair pair = editSession.profile.tagPair(tag);
-            chip.setBackground(new TagSegmentDrawable(colors, dp(14), pair != null && pair.isCB() ? dp(2) : 0));
+            GradientDrawable pairDropOutline = rounded(Color.TRANSPARENT, dp(14), Color.rgb(35, 120, 255), dp(2));
+            chip.setBackground(selectedTagDrawable(tag, colors, dp(14)));
             chip.setTag(tag);
             chip.setOnLongClickListener(v -> v.startDragAndDrop(
                     ClipData.newPlainText("MeQR Tag", tag), new View.DragShadowBuilder(chip), chip, 0));
@@ -2269,6 +2322,13 @@ public final class MainActivity extends Activity {
                     case DragEvent.ACTION_DRAG_STARTED: return true;
                     case DragEvent.ACTION_DRAG_ENTERED: chip.setAlpha(0.55f); return true;
                     case DragEvent.ACTION_DRAG_LOCATION:
+                        String locationSource = (String) ((View) event.getLocalState()).getTag();
+                        float edge = Math.min(chip.getWidth() * PAIR_DROP_EDGE_FRACTION, dp(8));
+                        float tolerance = chip.getForeground() == pairDropOutline ? dp(3) : 0f;
+                        boolean locationCanCombine = event.getX() >= edge - tolerance && event.getX() <= chip.getWidth() - edge + tolerance
+                                && editSession.profile.canCombineTags(locationSource, tag);
+                        chip.setForeground(locationCanCombine ? pairDropOutline : null);
+                        chip.setAlpha(locationCanCombine ? 1f : 0.55f);
                         android.view.ViewParent ancestor = container.getParent();
                         while (ancestor instanceof View && !(ancestor instanceof ScrollView)) ancestor = ancestor.getParent();
                         if (ancestor instanceof ScrollView) {
@@ -2283,10 +2343,10 @@ public final class MainActivity extends Activity {
                         return true;
                     case DragEvent.ACTION_DROP:
                         String source = (String) ((View) event.getLocalState()).getTag();
-                        boolean combine = event.getX() >= chip.getWidth() * 0.22f && event.getX() <= chip.getWidth() * 0.78f
-                                && editSession.profile.tagPair(source) == null && pair == null && TagPair.make(source, tag, TagPair.CP) != null;
+                        boolean combine = chip.getForeground() == pairDropOutline;
                         EditSession session = editSession;
                         chip.setAlpha(1f);
+                        chip.setForeground(null);
                         container.post(() -> {
                             if (editSession != session) return;
                             if (combine) showTagPairCreation(source, tag);
@@ -2294,7 +2354,10 @@ public final class MainActivity extends Activity {
                         });
                         return true;
                     case DragEvent.ACTION_DRAG_EXITED:
-                    case DragEvent.ACTION_DRAG_ENDED: chip.setAlpha(1f); return true;
+                    case DragEvent.ACTION_DRAG_ENDED:
+                        chip.setAlpha(1f);
+                        chip.setForeground(null);
+                        return true;
                     default: return true;
                 }
             });
@@ -2318,7 +2381,7 @@ public final class MainActivity extends Activity {
 
             TextView label = Ui.boldText(this, tag, textColor, 14);
             label.setTypeface(TagTextWeight.typeface(editSession.profile.tagTextWeight(tag)));
-            ink.apply(label);
+            OrdinaryTagStyle.apply(label, editSession.profile, tag, colors);
             if (pair != null) TagPairStyle.apply(label, pair, i18n.resolvedLanguage());
             label.setSingleLine(true);
             label.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -2343,18 +2406,25 @@ public final class MainActivity extends Activity {
             LinearLayout.LayoutParams chipParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(28));
             container.addView(chip, chipParams);
         }
-        if (tags.stream().filter(tag -> TagPair.character(tag) != null).count() >= 2) {
+        if (TagPair.hasEligiblePair(tags)) {
             TextView hint = Ui.text(this, i18n.t("tagPairHint"), Ui.MUTED, 12);
+            container.addView(hint, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+        if (tags.stream().anyMatch(source -> editSession.profile.tagPair(source) == null
+                && tags.stream().anyMatch(target -> editSession.profile.tagPair(target) == null
+                    && TagPair.dreamCharacter(source, target) != null))) {
+            TextView hint = Ui.text(this, i18n.t("tagDreamHint"), Ui.MUTED, 12);
             container.addView(hint, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         }
     }
 
     private void showTagPairCreation(String source, String target) {
         EditSession session = editSession;
-        if (session == null || TagPair.make(source, target, TagPair.CP) == null) return;
+        if (session == null || !session.profile.canCombineTags(source, target)) return;
+        boolean dream = TagPair.dreamCharacter(source, target) != null;
         AlertDialog dialog = new AlertDialog.Builder(Ui.dialogContext(this))
-                .setTitle(i18n.t("tagPairTitle"))
-                .setItems(new String[]{TagPair.CP, TagPair.CB}, (choice, index) -> {
+                .setTitle(i18n.t(dream ? "tagDreamQuestion" : "tagPairTitle"))
+                .setItems(new String[]{pairKindLabel(dream, TagPair.CP), pairKindLabel(dream, TagPair.CB)}, (choice, index) -> {
                     if (editSession != session) return;
                     if (session.profile.combineTags(source, target, index == 0 ? TagPair.CP : TagPair.CB, i18n.resolvedLanguage()))
                         writeTags(currentTags());
@@ -2362,6 +2432,10 @@ public final class MainActivity extends Activity {
                 })
                 .setNegativeButton(i18n.t("cancel"), null).create();
         dialog.show();
+    }
+
+    private String pairKindLabel(boolean dream, String kind) {
+        return dream ? i18n.t(TagPair.CB.equals(kind) ? "tagDreamPlatonic" : "tagDreamRomance") : kind;
     }
 
     private void showTagPairEditor(String tag) {
@@ -2375,36 +2449,73 @@ public final class MainActivity extends Activity {
         preview.setGravity(Gravity.CENTER);
         preview.setPadding(dp(16), dp(10), dp(16), dp(10));
         preview.setTypeface(TagTextWeight.typeface(session.profile.tagTextWeight(tag)));
-        final String[] kind = {pair.kind};
+        final TagPair[] draft = {pair};
         Runnable refresh = () -> {
-            TagPair selected = pair.withKind(kind[0]);
+            TagPair selected = draft[0];
             TagPairStyle.apply(preview, selected, i18n.resolvedLanguage());
-            preview.setBackground(new TagSegmentDrawable(selected.colors(), dp(22), selected.isCB() ? dp(2) : 0));
+            preview.setBackground(new TagSegmentDrawable(TagPairStyle.backgroundColors(selected), dp(22), selected.isCB() ? dp(2) : 0));
         };
         refresh.run();
         content.addView(preview);
         RadioGroup kinds = new RadioGroup(content.getContext());
-        kinds.setOrientation(LinearLayout.HORIZONTAL);
+        kinds.setOrientation(pair.isDream() ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
         for (String value : new String[]{TagPair.CP, TagPair.CB}) {
             RadioButton option = new RadioButton(content.getContext());
-            option.setId(View.generateViewId()); option.setText(value); option.setTag(value);
+            option.setId(View.generateViewId()); option.setText(pairKindLabel(pair.isDream(), value)); option.setTag(value);
             kinds.addView(option, new LinearLayout.LayoutParams(0, dp(52), 1));
             if (value.equals(pair.kind)) kinds.check(option.getId());
         }
         kinds.setOnCheckedChangeListener((group, checked) -> {
-            kind[0] = (String) group.findViewById(checked).getTag();
+            draft[0] = draft[0].withKind((String) group.findViewById(checked).getTag());
             refresh.run();
         });
         content.addView(kinds);
-        new AlertDialog.Builder(Ui.dialogContext(this)).setTitle(i18n.t("editTagColors"))
+        if (pair.isDream()) {
+            Button cnColor = smallButton(i18n.t("tagDreamCNColor"));
+            cnColor.setOnClickListener(view -> showColorPicker(CardTagColorPalette.hex(draft[0].cnColor()), hex -> {
+                draft[0] = draft[0].withCNColor(CardTagColorPalette.parseHex(hex, draft[0].cnColor()));
+                refresh.run();
+            }));
+            content.addView(cnColor);
+            String language = i18n.resolvedLanguage();
+            TagPair.Member character = pair.dreamCharacterMember();
+            Button addCharacter = smallButton(i18n.t("tagDreamAddCharacter"));
+            addCharacter.setEnabled(!session.profile.containsStandaloneMember(character, tag, language));
+            addCharacter.setOnClickListener(view -> {
+                if (editSession != session) return;
+                if (!session.profile.addDreamCharacter(tag, language)) {
+                    if (session.profile.tags.size() >= MeQrProfile.MAX_TAGS) toast(i18n.t("tagLimitReached"));
+                    return;
+                }
+                recordTagUse(character.display(language, true));
+                writeTags(currentTags());
+                rebuildSelectedTagChips(session.tagChips);
+                addCharacter.setEnabled(false);
+            });
+            content.addView(addCharacter);
+        }
+        AlertDialog dialog = new AlertDialog.Builder(Ui.dialogContext(this)).setTitle(i18n.t("editTagColors"))
                 .setView(content).setNegativeButton(i18n.t("cancel"), null)
-                .setPositiveButton(i18n.t("save"), (dialog, which) -> {
+                .setNeutralButton(i18n.t("tagPairSplit"), null)
+                .setPositiveButton(i18n.t("save"), (ignored, which) -> {
                     if (editSession != session || !session.profile.tags.contains(tag)) return;
                     TagReference reference = session.profile.referenceFor(tag);
                     if (reference == null || reference.pairing == null) return;
-                    reference.pairing = reference.pairing.withKind(kind[0]);
+                    reference.pairing = draft[0];
                     writeTags(currentTags());
-                }).show();
+                    rebuildSelectedTagChips(session.tagChips);
+                }).create();
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(view -> {
+            if (editSession != session || !session.profile.tags.contains(tag)) return;
+            if (!session.profile.splitTag(tag, draft[0], i18n.resolvedLanguage())) {
+                toast(i18n.t("tagLimitReached"));
+                return;
+            }
+            writeTags(currentTags());
+            rebuildSelectedTagChips(session.tagChips);
+            dialog.dismiss();
+        });
     }
 
     private void moveSelectedTag(String source, String target, LinearLayout container) {
@@ -2488,21 +2599,6 @@ public final class MainActivity extends Activity {
         profile.tagReferences.removeIf(reference -> !profile.tags.contains(reference.lastName));
     }
 
-    private void showFullBio(MeQrProfile profile) {
-        ScrollView scroll = new ScrollView(Ui.dialogContext(this));
-        scroll.setFillViewport(true);
-        scroll.setBackgroundColor(Ui.BG);
-        TextView text = Ui.text(scroll.getContext(), profile.subtitle, Ui.TEXT, 17);
-        text.setTextIsSelectable(true);
-        text.setPadding(dp(20), dp(16), dp(20), dp(16));
-        scroll.addView(text);
-        AlertDialog dialog = new AlertDialog.Builder(Ui.dialogContext(this))
-                .setTitle(i18n.t("bio"))
-                .setView(scroll)
-                .setPositiveButton(i18n.t("done"), null).show();
-        styleAlert(dialog);
-    }
-
     private void cancelPendingPreview() {
         previewGeneration++;
         previewExecutor.getQueue().clear();
@@ -2547,7 +2643,9 @@ public final class MainActivity extends Activity {
                         if (avatar != null) avatar.recycle();
                         return;
                     }
-                    if (card != null) session.preview.setImageBitmap(card);
+                    if (card != null) {
+                        session.preview.setImageBitmap(card);
+                    }
                     if (avatar != null) session.avatarPreview.setImageBitmap(avatar);
                 });
             } catch (RuntimeException error) {
@@ -2565,8 +2663,8 @@ public final class MainActivity extends Activity {
         return circleBitmap(avatar, size);
     }
 
-    private void attachPreviewUpdates() {
-        TextWatcher watcher = new TextWatcher() {
+    private TextWatcher previewWatcher() {
+        return new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {
             }
@@ -2580,6 +2678,10 @@ public final class MainActivity extends Activity {
             public void afterTextChanged(Editable s) {
             }
         };
+    }
+
+    private void attachPreviewUpdates() {
+        TextWatcher watcher = previewWatcher();
         editSession.name.addTextChangedListener(watcher);
         editSession.subtitle.addTextChangedListener(watcher);
         editSession.passSubtitle.addTextChangedListener(watcher);
@@ -2590,20 +2692,7 @@ public final class MainActivity extends Activity {
     }
 
     private void attachOnboardingAppearanceUpdates() {
-        TextWatcher watcher = new TextWatcher() {
-            @Override
-            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
-            }
-
-            @Override
-            public void onTextChanged(CharSequence s, int start, int before, int count) {
-                schedulePreview();
-            }
-
-            @Override
-            public void afterTextChanged(Editable s) {
-            }
-        };
+        TextWatcher watcher = previewWatcher();
         if (editSession.passSubtitle != null) {
             editSession.passSubtitle.addTextChangedListener(watcher);
         }
@@ -2825,15 +2914,6 @@ public final class MainActivity extends Activity {
         updatePreview();
     }
 
-    private void addPlatformGroup(List<String> ids, List<String> labels, String title, List<String> groupIds) {
-        ids.add("");
-        labels.add("— " + title + " —");
-        for (String id : groupIds) {
-            ids.add(id);
-            labels.add(PlatformNames.displayName(id, i18n));
-        }
-    }
-
     private void confirmDelete(MeQrProfile profile) {
         try {
             if (new ProfileSyncClient(this).secret(profile.id) != null) {
@@ -2846,6 +2926,8 @@ public final class MainActivity extends Activity {
                 .setNegativeButton(i18n.t("cancel"), null)
                 .setPositiveButton(i18n.t("delete"), (dialog, which) -> {
                     profiles.remove(profile);
+                    // 一并清理分享卡自定义背景、原图、贴纸/背景/富文本草稿与 UI 偏好（M-13）。
+                    new ShareCardState(this).deleteProfileData(profile.id);
                     persistAndRefresh();
                 })
                 .show();
@@ -2902,12 +2984,24 @@ public final class MainActivity extends Activity {
         }
         if (requestCode == PICK_SCAN_QR) choosingScanImage = false;
         Uri uri = data.getData();
+        if (requestCode == PICK_SHARE_CARD_BACKGROUND) {
+            handleShareCardBackgroundPick(uri);
+            return;
+        }
+        if (requestCode == PICK_SHARE_CARD_AVATAR) {
+            handleShareCardAvatarPick(uri);
+            return;
+        }
         if (requestCode == PICK_EXPORT_BACKUP) {
             exportBackup(uri);
             return;
         }
         if (requestCode == PICK_IMPORT_BACKUP) {
             confirmImportBackup(uri);
+            return;
+        }
+        if (requestCode >= PICK_DECORATION && requestCode < PICK_DECORATION + 3) {
+            importDecoration(uri, requestCode - PICK_DECORATION);
             return;
         }
         try {
@@ -2935,28 +3029,220 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private void rebuildDecorationControls() {
+        EditSession session = editSession;
+        if (session == null || session.decorationControls == null) return;
+        int count = session.profile.cardDecorations.size();
+        if (session.decorationHeader != null) {
+            session.decorationHeader.setText(i18n.t("cardDecorations") + (count > 0 ? "  " + count + "/3" : ""));
+        }
+        if (session.decorationOnCard != null) {
+            session.decorationOnCard.setEnabled(count > 0 && editingProfile != null);
+        }
+        LinearLayout controls = session.decorationControls;
+        controls.removeAllViews();
+        for (int slot = 0; slot < 3; slot++) {
+            final int selectedSlot = slot;
+            controls.addView(separator());
+            CardDecoration value = session.profile.decoration(slot);
+
+            LinearLayout slotRow = new LinearLayout(this);
+            slotRow.setOrientation(LinearLayout.HORIZONTAL);
+            slotRow.setGravity(Gravity.TOP);
+            CardDecorationPreview preview = new CardDecorationPreview(this, slot, session.profile.backgroundColor);
+            preview.setImage(value == null ? null : value.imagePath);
+            if (value != null) preview.setState(value.rotation, value.scale);
+            LinearLayout.LayoutParams previewParams = new LinearLayout.LayoutParams(dp(86), dp(86));
+            previewParams.setMargins(dp(2), dp(8), dp(10), dp(4));
+            slotRow.addView(preview, previewParams);
+
+            LinearLayout fields = new LinearLayout(this);
+            fields.setOrientation(LinearLayout.VERTICAL);
+            slotRow.addView(fields, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            controls.addView(slotRow);
+
+            LinearLayout heading = new LinearLayout(this);
+            heading.setOrientation(LinearLayout.HORIZONTAL);
+            heading.setGravity(Gravity.CENTER_VERTICAL);
+            TextView label = Ui.boldText(this, i18n.t("cardDecoration") + " " + (slot + 1), Ui.TEXT, 14);
+            heading.addView(label, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            fields.addView(heading);
+            Button choose = actionButton(i18n.t("chooseImage"));
+            choose.setEnabled(!session.importingDecoration);
+            choose.setOnClickListener(view -> chooseImage(PICK_DECORATION + selectedSlot));
+            fields.addView(choose, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)));
+            if (value == null) {
+                TextView empty = Ui.text(this, i18n.t("cardDecorationEmptyHint"), Ui.MUTED, 12);
+                empty.setPadding(dp(2), dp(4), dp(2), dp(4));
+                fields.addView(empty);
+                continue;
+            }
+
+            LinearLayout angleRow = new LinearLayout(this);
+            angleRow.setOrientation(LinearLayout.HORIZONTAL);
+            angleRow.setGravity(Gravity.CENTER_VERTICAL);
+            TextView angleLabel = panelLabel(i18n.t("cardDecorationRotation"));
+            // Keep the label on one line; the value and nudge buttons get their natural width
+            // and a weighted spacer absorbs the rest. Large system font scales used to wrap it.
+            angleLabel.setSingleLine(true);
+            angleRow.addView(angleLabel, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            TextView angleValue = panelLabel(Math.round(value.rotation) + "°");
+            LinearLayout.LayoutParams angleValueParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            angleValueParams.setMargins(dp(8), 0, 0, 0);
+            angleRow.addView(angleValue, angleValueParams);
+            View angleSpacer = new View(this);
+            angleRow.addView(angleSpacer, new LinearLayout.LayoutParams(0, 1, 1));
+            Button angleDown = smallButton("↓");
+            angleDown.setContentDescription(i18n.t("cardDecorationRotation") + " -1°");
+            Button angleUp = smallButton("↑");
+            angleUp.setContentDescription(i18n.t("cardDecorationRotation") + " +1°");
+            LinearLayout.LayoutParams nudgeParams = new LinearLayout.LayoutParams(dp(40), dp(32));
+            nudgeParams.setMargins(dp(4), 0, 0, 0);
+            angleRow.addView(angleDown, nudgeParams);
+            angleRow.addView(angleUp, new LinearLayout.LayoutParams(dp(40), dp(32)));
+            fields.addView(angleRow);
+
+            SeekBar angle = new SeekBar(this);
+            styleSeek(angle);
+            angle.setMax(36);
+            angle.setProgress(Math.round(value.rotation / 10f) + 18);
+            angle.setContentDescription(i18n.t("cardDecorationRotation"));
+            angle.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                @Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                    if (!fromUser) return;
+                    int degrees = (progress - 18) * 10;
+                    angleValue.setText(degrees + "°");
+                    preview.setState(degrees, value.scale);
+                }
+                @Override public void onStartTrackingTouch(SeekBar seekBar) { }
+                @Override public void onStopTrackingTouch(SeekBar seekBar) {
+                    value.rotation = (seekBar.getProgress() - 18) * 10;
+                    updatePreview();
+                }
+            });
+            fields.addView(angle);
+            angleDown.setOnClickListener(v -> nudgeDecorationAngle(value, -1, angle, angleValue, preview));
+            angleUp.setOnClickListener(v -> nudgeDecorationAngle(value, 1, angle, angleValue, preview));
+
+            TextView sizeLabel = panelLabel(i18n.t("cardDecorationSize") + ": " + Math.round(value.scale * 100) + "%");
+            fields.addView(sizeLabel);
+            SeekBar size = new SeekBar(this);
+            styleSeek(size);
+            size.setMax(13);
+            size.setProgress(Math.round((value.scale - 0.6f) / 0.05f));
+            size.setContentDescription(i18n.t("cardDecorationSize"));
+            size.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                @Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                    if (!fromUser) return;
+                    float live = 0.6f + progress * 0.05f;
+                    sizeLabel.setText(i18n.t("cardDecorationSize") + ": " + Math.round(live * 100) + "%");
+                    preview.setState(value.rotation, live);
+                }
+                @Override public void onStartTrackingTouch(SeekBar seekBar) { }
+                @Override public void onStopTrackingTouch(SeekBar seekBar) {
+                    value.scale = 0.6f + seekBar.getProgress() * 0.05f;
+                    updatePreview();
+                }
+            });
+            fields.addView(size);
+
+            LinearLayout actionsRow = new LinearLayout(this);
+            actionsRow.setOrientation(LinearLayout.HORIZONTAL);
+            Button reset = quietButton(i18n.t("cardDecorationReset"));
+            reset.setOnClickListener(view -> {
+                value.rotation = 0;
+                value.scale = 1;
+                rebuildDecorationControls();
+                updatePreview();
+            });
+            actionsRow.addView(reset, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            Button remove = quietButton(i18n.t("removeImage"));
+            remove.setOnClickListener(view -> {
+                session.profile.cardDecorations.remove(value);
+                rebuildDecorationControls();
+                updatePreview();
+            });
+            actionsRow.addView(remove, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            fields.addView(actionsRow);
+        }
+    }
+
+    private void nudgeDecorationAngle(CardDecoration value, int delta, SeekBar slider, TextView label, CardDecorationPreview preview) {
+        value.rotation = Math.max(-180, Math.min(180, Math.round(value.rotation) + delta));
+        label.setText(Math.round(value.rotation) + "°");
+        slider.setProgress(Math.round(value.rotation / 10f) + 18);
+        preview.setState(value.rotation, value.scale);
+        schedulePreview();
+    }
+
+    private boolean persistProfiles() {
+        try {
+            store.save(profiles);
+            // profile 已落盘，分享卡富文本草稿不再需要，避免主编辑器取消样式后
+            // 旧草稿重新“复活”（H-08）。
+            MeQrProfile edited = editSession == null ? null : editSession.profile;
+            if (edited != null) new ShareCardState(this).clearRichText(edited.id);
+            return true;
+        } catch (IOException error) {
+            toast(i18n.t("saveFailed"));
+            return false;
+        }
+    }
+
+    private Button removeImageButton(String label, Runnable clearImage) {
+        Button button = quietButton(label);
+        button.setOnClickListener(v -> {
+            clearImage.run();
+            updatePreview();
+            toast(i18n.t("done"));
+        });
+        return button;
+    }
+
+    private void importDecoration(Uri uri, int slot) {
+        EditSession session = editSession;
+        if (session == null || session.importingDecoration) return;
+        session.importingDecoration = true;
+        rebuildDecorationControls();
+        previewExecutor.execute(() -> {
+            String path = null;
+            Bitmap image = null;
+            try {
+                image = decodeSelectedImage(uri, PICK_DECORATION + slot);
+                if (image != null) path = store.saveBitmap(image, "decoration_" + java.util.UUID.randomUUID());
+            } catch (IOException | RuntimeException error) {
+                android.util.Log.e("MeQR", "Could not import decoration", error);
+            } finally {
+                if (image != null) image.recycle();
+            }
+            final String savedPath = path;
+            previewHandler.post(() -> {
+                session.importingDecoration = false;
+                if (editSession != session || isFinishing() || isDestroyed()) {
+                    if (savedPath != null) new java.io.File(savedPath).delete();
+                    return;
+                }
+                AppLog.event(MainActivity.this, "decoration_import",
+                        (savedPath == null ? "failed" : "ok") + " slot " + (slot + 1));
+                if (savedPath == null) toast(i18n.t("cardDecorationImportFailed"));
+                else {
+                    CardDecoration value = session.profile.decoration(slot);
+                    if (value == null) session.profile.cardDecorations.add(new CardDecoration(slot, savedPath, 0, 1));
+                    else value.imagePath = savedPath;
+                }
+                rebuildDecorationControls();
+                updatePreview();
+            });
+        });
+    }
+
     private Bitmap decodeSelectedImage(Uri uri, int requestCode) throws IOException {
-        int maxDimension = requestCode == PICK_SCAN_QR || requestCode == PICK_QR_IMAGE ? 4096 : 3072;
-        BitmapFactory.Options bounds = new BitmapFactory.Options();
-        bounds.inJustDecodeBounds = true;
-        try (InputStream input = getContentResolver().openInputStream(uri)) {
-            BitmapFactory.decodeStream(input, null, bounds);
-        }
-
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
-            return null;
-        }
-
-        BitmapFactory.Options options = new BitmapFactory.Options();
-        options.inSampleSize = 1;
-        while (Math.max(bounds.outWidth / options.inSampleSize,
-                bounds.outHeight / options.inSampleSize) > maxDimension) {
-            options.inSampleSize *= 2;
-        }
-        options.inPreferredConfig = Bitmap.Config.ARGB_8888;
-        try (InputStream input = getContentResolver().openInputStream(uri)) {
-            return BitmapFactory.decodeStream(input, null, options);
-        }
+        int maxDimension = requestCode == PICK_SHARE_CARD_BACKGROUND
+                ? 2048 : requestCode >= PICK_DECORATION && requestCode < PICK_DECORATION + 3
+                ? 1024 : requestCode == PICK_SCAN_QR || requestCode == PICK_QR_IMAGE ? 4096 : 3072;
+        return decodeSampled(getContentResolver(), uri, maxDimension);
     }
 
     private void exportBackup(Uri uri) {
@@ -3020,7 +3306,43 @@ public final class MainActivity extends Activity {
         showScan();
     }
 
+    private interface CropCallback {
+        void onCropped(Bitmap bitmap) throws IOException;
+    }
+
     private void showCropper(Bitmap source, CropMode mode) {
+        String title = mode == CropMode.AVATAR ? i18n.t("avatar")
+                : mode == CropMode.BANNER ? i18n.t("bannerImage") : i18n.t("backgroundImage");
+        showCropperDialog(source, mode, 0f, title, cropped -> {
+            if (mode == CropMode.AVATAR) {
+                editSession.profile.avatarPath = store.saveBitmap(cropped, "avatar");
+            } else if (mode == CropMode.BANNER) {
+                editSession.profile.bannerPath = store.saveBitmap(cropped, "banner");
+            } else {
+                editSession.profile.backgroundPath = store.saveBitmap(cropped, "background");
+            }
+            updatePreview();
+            croppingBanner = false;
+        });
+    }
+
+    // Share-card generator entry: crop a custom background at an arbitrary canvas
+    // aspect ratio. The callback owns the result (storage lives with the caller).
+    void showAspectCropper(Bitmap source, float aspectRatio, String title, CropCallback callback) {
+        showAspectCropper(source, aspectRatio, title, callback, null);
+    }
+
+    void showAspectCropper(Bitmap source, float aspectRatio, String title, CropCallback callback,
+                           Runnable onDismiss) {
+        showCropperDialog(source, CropMode.SHARE_CARD, aspectRatio, title, callback, onDismiss);
+    }
+
+    private void showCropperDialog(Bitmap source, CropMode mode, float aspectRatioOverride, String titleText, CropCallback callback) {
+        showCropperDialog(source, mode, aspectRatioOverride, titleText, callback, null);
+    }
+
+    private void showCropperDialog(Bitmap source, CropMode mode, float aspectRatioOverride,
+                                   String titleText, CropCallback callback, Runnable onDismiss) {
         Dialog dialog = new Dialog(this);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
 
@@ -3039,28 +3361,19 @@ public final class MainActivity extends Activity {
         topBar.addView(cancel, new LinearLayout.LayoutParams(dp(54), dp(48)));
 
         TextView title = new TextView(this);
-        title.setText(mode == CropMode.AVATAR ? i18n.t("avatar")
-                : mode == CropMode.BANNER ? i18n.t("bannerImage") : i18n.t("backgroundImage"));
+        title.setText(titleText);
         title.setTextColor(Color.WHITE);
         title.setTextSize(22);
         title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         title.setPadding(dp(14), 0, 0, 0);
         topBar.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
 
-        CropImageView cropView = new CropImageView(this, source, mode);
+        CropImageView cropView = new CropImageView(this, source, mode, aspectRatioOverride);
         Button save = filledButton(i18n.t("save"));
         save.setOnClickListener(v -> {
             try {
                 Bitmap cropped = cropView.crop();
-                if (mode == CropMode.AVATAR) {
-                    editSession.profile.avatarPath = store.saveBitmap(cropped, "avatar");
-                } else if (mode == CropMode.BANNER) {
-                    editSession.profile.bannerPath = store.saveBitmap(cropped, "banner");
-                } else {
-                    editSession.profile.backgroundPath = store.saveBitmap(cropped, "background");
-                }
-                updatePreview();
-                croppingBanner = false;
+                callback.onCropped(cropped);
                 toast(i18n.t("done"));
                 dialog.dismiss();
             } catch (IOException exception) {
@@ -3072,11 +3385,71 @@ public final class MainActivity extends Activity {
 
         page.addView(cropView, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         dialog.setContentView(page);
+        // 裁剪源图由 Dialog 统一持有并在关闭时回收；取消/成功都不会泄漏
+        // 2048px 原图（M-12）。
+        dialog.setOnDismissListener(ignored -> {
+            if (source != null && !source.isRecycled()) source.recycle();
+            if (onDismiss != null) onDismiss.run();
+        });
         dialog.show();
         Window window = dialog.getWindow();
         if (window != null) {
             window.setBackgroundDrawable(new ColorDrawable(Color.BLACK));
             window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        }
+    }
+
+    // Re-crop an image to a new aspect ratio around its center. Used by the
+    // share-card generator when the canvas aspect changes after a crop.
+    static Bitmap centerCropToAspect(Bitmap source, float aspectRatio) {
+        if (source == null || !Float.isFinite(aspectRatio) || aspectRatio <= 0) {
+            return source;
+        }
+        int width = source.getWidth();
+        int height = source.getHeight();
+        if (width <= 0 || height <= 0) {
+            return source;
+        }
+        float current = width / (float) height;
+        if (Math.abs(current - aspectRatio) < 0.001f) {
+            return source;
+        }
+        int cropWidth;
+        int cropHeight;
+        if (current > aspectRatio) {
+            cropHeight = height;
+            cropWidth = Math.max(1, Math.round(height * aspectRatio));
+        } else {
+            cropWidth = width;
+            cropHeight = Math.max(1, Math.round(width / aspectRatio));
+        }
+        return Bitmap.createBitmap(source, (width - cropWidth) / 2, (height - cropHeight) / 2, cropWidth, cropHeight);
+    }
+
+    // Sampled decode shared by all pickers; the share-card generator decodes its
+    // custom background with maxDimension 2048.
+    static Bitmap decodeSampled(android.content.ContentResolver resolver, Uri uri, int maxDimension) throws IOException {
+        BitmapFactory.Options bounds = new BitmapFactory.Options();
+        bounds.inJustDecodeBounds = true;
+        try (InputStream input = resolver.openInputStream(uri)) {
+            BitmapFactory.decodeStream(input, null, bounds);
+        }
+
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+            return null;
+        }
+
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inSampleSize = 1;
+        while (Math.max(bounds.outWidth / options.inSampleSize,
+                bounds.outHeight / options.inSampleSize) > Math.max(1, Math.min(maxDimension, 3071))) {
+            options.inSampleSize *= 2;
+        }
+        options.inPreferredConfig = Bitmap.Config.ARGB_8888;
+        try (InputStream input = resolver.openInputStream(uri)) {
+            return BitmapFactory.decodeStream(input, null, options);
+        } catch (OutOfMemoryError error) {
+            throw new IOException("内存不足，无法解码图片", error);
         }
     }
 
@@ -3118,16 +3491,390 @@ public final class MainActivity extends Activity {
             } else {
                 toast(i18n.t("cameraPermissionNeeded"));
             }
-        } else if (requestCode == REQUEST_WRITE_PHOTOS && pendingMeQrBitmap != null) {
-            Bitmap bitmap = pendingMeQrBitmap;
-            pendingMeQrBitmap = null;
-            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                saveMeQrBitmap(bitmap);
+        } else if (requestCode == REQUEST_WRITE_PHOTOS) {
+            boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            if (pendingShareCardPng != null) {
+                byte[] png = pendingShareCardPng;
+                pendingShareCardPng = null;
+                if (granted) {
+                    saveShareCardPng(png);
+                }
+            } else if (pendingMeQrBitmap != null) {
+                Bitmap bitmap = pendingMeQrBitmap;
+                pendingMeQrBitmap = null;
+                if (granted) saveMeQrBitmap(bitmap);
             }
         }
     }
 
-    private Uri saveBitmapToGallery(Bitmap bitmap) {
+    // ------------------------------------------------------------------
+    // Share card (扩列图) generator host wiring
+    // ------------------------------------------------------------------
+
+    private ShareCardGeneratorScreen shareCardScreen;
+    private MeQrProfile shareCardProfile;
+    private boolean shareCardSaving;
+    private boolean destroying;
+    private volatile long shareCardBackgroundGeneration;
+    private byte[] pendingShareCardPng;
+
+    private void openShareCardGenerator(MeQrProfile profile) {
+        shareCardProfile = profile;
+        shareCardScreen = ShareCardGeneratorScreen.show(this, profile, new ShareCardGeneratorScreen.Listener() {
+            @Override public void onSave() { exportShareCard(); }
+
+            @Override public void onRequestCustomBackground(ShareCardGeneratorScreen screen) {
+                chooseImage(PICK_SHARE_CARD_BACKGROUND);
+            }
+
+            @Override public void onRequestAvatar(ShareCardGeneratorScreen screen) {
+                chooseImage(PICK_SHARE_CARD_AVATAR);
+            }
+
+            @Override public boolean onProfileChanged(ShareCardGeneratorScreen screen) {
+                boolean saved = persistProfiles();
+                if (saved) {
+                    MeQrProfile current = shareCardProfile;
+                    if (current != null) new ShareCardState(MainActivity.this).clearRichText(current.id);
+                }
+                return saved;
+            }
+
+            @Override public void onAspectChanged(ShareCardGeneratorScreen screen) {
+                recropShareCardBackground(screen);
+            }
+
+            @Override public void onDismiss() {
+                shareCardScreen = null;
+                shareCardProfile = null;
+                shareCardSaving = false;
+                shareCardBackgroundGeneration++;
+                if (!destroying && !isFinishing() && !isDestroyed()) renderMain();
+            }
+        });
+    }
+
+    private void exportShareCard() {
+        ShareCardGeneratorScreen screen = shareCardScreen;
+        MeQrProfile profile = shareCardProfile;
+        if (screen == null || profile == null || shareCardSaving) return;
+        MeQrItem item = screen.getSelectedQrItem();
+        if (item == null) return;
+        shareCardSaving = true;
+        ShareCardRenderer.ShareCardConfig config = screen.createExportConfig();
+        new Thread(() -> {
+            byte[] png = null;
+            try {
+                Bitmap bitmap = ShareCardRenderer.render(profile, item, config);
+                try {
+                    java.io.ByteArrayOutputStream output = new java.io.ByteArrayOutputStream();
+                    bitmap.compress(Bitmap.CompressFormat.PNG, 100, output);
+                    png = output.toByteArray();
+                } finally {
+                    bitmap.recycle();
+                }
+            } catch (RuntimeException error) {
+                android.util.Log.e("MeQR", "Could not render share card", error);
+            }
+            final byte[] result = png;
+            runOnUiThread(() -> {
+                shareCardSaving = false;
+                if (result == null) {
+                    AppLog.event(MainActivity.this, "sharecard_export", "failed");
+                    toast(i18n.t("saveFailed"));
+                } else {
+                    AppLog.event(MainActivity.this, "sharecard_export", "ok");
+                    saveShareCardPng(result);
+                }
+            });
+        }, "share-card-export").start();
+    }
+
+    private void saveShareCardPng(byte[] png) {
+        if (Build.VERSION.SDK_INT <= 28 && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+            pendingShareCardPng = png;
+            requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, REQUEST_WRITE_PHOTOS);
+            return;
+        }
+        Uri uri = savePngToGallery(png);
+        toast(i18n.t(uri == null ? "saveFailed" : "saved"));
+    }
+
+    private void handleShareCardBackgroundPick(Uri uri) {
+        final ShareCardGeneratorScreen screen = shareCardScreen;
+        final MeQrProfile profile = shareCardProfile;
+        if (screen == null || profile == null) return;
+        final long generation = ++shareCardBackgroundGeneration;
+        new Thread(() -> {
+            Bitmap decoded = null;
+            java.io.File pending = null;
+            try {
+                decoded = decodeSampled(getContentResolver(), uri, 2048);
+                // 原图先写到 pending 文件，裁剪确认前不覆盖正式 original（H-05）。
+                if (decoded != null) pending = stageShareCardOriginal(profile, decoded);
+            } catch (Exception ignored) { }
+            final Bitmap original = decoded;
+            final java.io.File pendingFile = pending;
+            runOnUiThread(() -> {
+                if (original == null || pendingFile == null) {
+                    if (original != null) original.recycle();
+                    if (pendingFile != null) pendingFile.delete();
+                    toast(i18n.t("saveFailed"));
+                    return;
+                }
+                if (generation != shareCardBackgroundGeneration || shareCardScreen != screen
+                        || destroying || isFinishing() || isDestroyed()) {
+                    original.recycle();
+                    pendingFile.delete();
+                    return;
+                }
+                final boolean[] accepted = {false};
+                showAspectCropper(original, screen.getAspectRatio().getRatio(),
+                        i18n.t("shareCardBackgroundCustom"),
+                        cropped -> {
+                            accepted[0] = true;
+                            persistShareCardBackground(cropped, screen, pendingFile, generation);
+                        },
+                        () -> {
+                            // 裁剪取消：只删 pending，旧 original 保持不动。
+                            if (!accepted[0]) {
+                                pendingFile.delete();
+                            }
+                        });
+            });
+        }, "share-card-pick").start();
+    }
+
+    private void handleShareCardAvatarPick(Uri uri) {
+        final ShareCardGeneratorScreen screen = shareCardScreen;
+        final MeQrProfile profile = shareCardProfile;
+        if (screen == null || profile == null) return;
+        new Thread(() -> {
+            Bitmap decoded = null;
+            try {
+                decoded = decodeSampled(getContentResolver(), uri, 2048);
+            } catch (Exception ignored) {
+            }
+            final Bitmap source = decoded;
+            runOnUiThread(() -> {
+                if (source == null) {
+                    toast(i18n.t("saveFailed"));
+                    return;
+                }
+                if (shareCardScreen != screen || destroying || isFinishing() || isDestroyed()) {
+                    source.recycle();
+                    return;
+                }
+                showCropperDialog(source, CropMode.AVATAR, 0f, i18n.t("avatar"), cropped -> {
+                    if (cropped == null) return;
+                    new Thread(() -> {
+                        String path = null;
+                        try {
+                            path = new ShareCardState(MainActivity.this)
+                                    .saveAvatarOverride(profile.id, cropped);
+                        } finally {
+                            cropped.recycle();
+                        }
+                        final String saved = path;
+                        runOnUiThread(() -> {
+                            if (saved == null) {
+                                toast(i18n.t("saveFailed"));
+                                return;
+                            }
+                            if (shareCardScreen == screen && !destroying) {
+                                screen.setAvatarOverridePath(saved);
+                            }
+                        });
+                    }, "share-card-avatar-save").start();
+                });
+            });
+        }, "share-card-avatar-pick").start();
+    }
+
+    // The full-frame original is kept separately so an aspect change can re-crop
+    // from it instead of stacking crops. Lives next to ShareCardState's image dir.
+    // PNG keeps transparent pixels intact; old builds wrote .jpg, so prefer .png and
+    // fall back to that legacy file when reading. File names use safeFileToken so
+    // malformed profile ids cannot escape the directory (L-07).
+    private String shareCardOriginalPath(MeQrProfile profile) {
+        if (profile == null || profile.id == null) return null;
+        java.io.File dir = new java.io.File(getFilesDir(), "sharecard");
+        String token = ShareCardState.safeFileToken(profile.id);
+        java.io.File png = new java.io.File(dir, "background_" + token + "_original.png");
+        if (png.isFile()) return png.getAbsolutePath();
+        java.io.File legacy = new java.io.File(dir, "background_" + token + "_original.jpg");
+        if (legacy.isFile()) return legacy.getAbsolutePath();
+        // 兼容旧版本用原始 id 拼出的文件名；含路径分隔符的 id 不再读取。
+        if (profile.id.indexOf('/') < 0 && profile.id.indexOf('\\') < 0) {
+            java.io.File oldPng = new java.io.File(dir, "background_" + profile.id + "_original.png");
+            if (oldPng.isFile()) return oldPng.getAbsolutePath();
+            java.io.File oldJpg = new java.io.File(dir, "background_" + profile.id + "_original.jpg");
+            if (oldJpg.isFile()) return oldJpg.getAbsolutePath();
+        }
+        return null;
+    }
+
+    /**
+     * 把原图写到唯一的 pending 文件；裁剪确认前绝不覆盖正式 original（H-05）。
+     * PNG 压缩在这里的后台线程完成（M-11）。
+     */
+    private java.io.File stageShareCardOriginal(MeQrProfile profile, Bitmap bitmap) {
+        if (profile == null || profile.id == null || bitmap == null) return null;
+        try {
+            java.io.File dir = new java.io.File(getFilesDir(), "sharecard");
+            if (!dir.isDirectory() && !dir.mkdirs()) return null;
+            String token = ShareCardState.safeFileToken(profile.id);
+            java.io.File target = new java.io.File(dir, "background_" + token
+                    + "_original_" + java.util.UUID.randomUUID().toString().replace("-", "")
+                    + ".pending.png");
+            java.io.File temp = new java.io.File(dir, target.getName() + ".tmp");
+            boolean written;
+            try (java.io.FileOutputStream output = new java.io.FileOutputStream(temp)) {
+                written = bitmap.compress(Bitmap.CompressFormat.PNG, 100, output);
+            }
+            if (!written || !moveAtomically(temp, target)) {
+                //noinspection ResultOfMethodCallIgnored
+                temp.delete();
+                return null;
+            }
+            return target;
+        } catch (Exception error) {
+            return null;
+        }
+    }
+
+    /** 裁剪结果保存后，把 pending 原图原子替换为正式 original。 */
+    private boolean commitShareCardOriginal(MeQrProfile profile, java.io.File pending) {
+        if (profile == null || profile.id == null || pending == null || !pending.isFile()) {
+            return false;
+        }
+        java.io.File dir = new java.io.File(getFilesDir(), "sharecard");
+        String token = ShareCardState.safeFileToken(profile.id);
+        java.io.File target = new java.io.File(dir, "background_" + token + "_original.png");
+        if (!moveAtomically(pending, target)) return false;
+        java.io.File legacy = new java.io.File(dir, "background_" + token + "_original.jpg");
+        if (legacy.isFile()) {
+            //noinspection ResultOfMethodCallIgnored
+            legacy.delete();
+        }
+        return true;
+    }
+
+    private boolean moveAtomically(java.io.File source, java.io.File target) {
+        try {
+            java.nio.file.Files.move(source.toPath(), target.toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                    java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+            return true;
+        } catch (Exception ignored) {
+            try {
+                java.nio.file.Files.move(source.toPath(), target.toPath(),
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                return true;
+            } catch (Exception second) {
+                return false;
+            }
+        }
+    }
+
+    private void persistShareCardBackground(Bitmap cropped, ShareCardGeneratorScreen screen,
+                                            java.io.File pendingOriginal, long generation) {
+        MeQrProfile profile = shareCardProfile;
+        if (profile == null) {
+            if (cropped != null) cropped.recycle();
+            if (pendingOriginal != null) pendingOriginal.delete();
+            return;
+        }
+        new Thread(() -> {
+            ShareCardState state = new ShareCardState(this);
+            String staged = null;
+            String committed = null;
+            try {
+                if (generation == shareCardBackgroundGeneration) {
+                    staged = state.stageCustomBackground(profile.id, cropped);
+                }
+                if (staged != null && generation == shareCardBackgroundGeneration
+                        && commitShareCardOriginal(profile, pendingOriginal)) {
+                    if (state.commitCustomBackground(profile.id, staged)) committed = staged;
+                }
+            } finally {
+                // cropped 由本方法创建并负责回收（M-12）。
+                if (cropped != null) cropped.recycle();
+            }
+            if (committed == null) {
+                if (staged != null) state.discardStagedBackground(staged);
+                if (pendingOriginal != null) pendingOriginal.delete();
+            }
+            final String path = committed;
+            runOnUiThread(() -> {
+                if (path == null) {
+                    toast(i18n.t("saveFailed"));
+                    return;
+                }
+                if (generation != shareCardBackgroundGeneration
+                        || shareCardScreen != screen || destroying) {
+                    return;
+                }
+                // 用户明确选择了自定义图，这里才激活自定义模式。
+                screen.updateCustomBackgroundPath(path, true);
+            });
+        }, "share-card-crop-save").start();
+    }
+
+    private void recropShareCardBackground(ShareCardGeneratorScreen screen) {
+        MeQrProfile profile = shareCardProfile;
+        if (profile == null || screen == null || !screen.isCustomBackgroundActive()) return;
+        if (new ShareCardState(this).loadCustomBackgroundPath(profile.id).isEmpty()) return;
+        final long generation = ++shareCardBackgroundGeneration;
+        final ShareCardState.AspectRatio targetAspect = screen.getAspectRatio();
+        new Thread(() -> {
+            String originalPath = shareCardOriginalPath(profile);
+            Bitmap original = originalPath == null ? null : BitmapFactory.decodeFile(originalPath);
+            if (original == null) return;
+            Bitmap recropped = null;
+            String staged = null;
+            try {
+                recropped = centerCropToAspect(original, targetAspect.getRatio());
+                staged = new ShareCardState(this).stageCustomBackground(profile.id, recropped);
+            } finally {
+                if (recropped != null && recropped != original) recropped.recycle();
+                original.recycle();
+            }
+            final String stagedPath = staged;
+            runOnUiThread(() -> {
+                if (stagedPath == null) return;
+                ShareCardState state = new ShareCardState(this);
+                // generation 与目标画幅都必须仍是最新，旧裁剪结果直接丢弃（M-10）。
+                if (generation != shareCardBackgroundGeneration
+                        || shareCardScreen != screen
+                        || screen.getAspectRatio() != targetAspect
+                        || !screen.isCustomBackgroundActive()) {
+                    state.discardStagedBackground(stagedPath);
+                    return;
+                }
+                if (!state.commitCustomBackground(profile.id, stagedPath)) {
+                    state.discardStagedBackground(stagedPath);
+                    return;
+                }
+                screen.updateCustomBackgroundPath(stagedPath, false);
+            });
+        }, "share-card-recrop").start();
+    }
+
+    private Uri savePngToGallery(byte[] png) {
+        Uri uri = insertPendingGalleryImage();
+        if (uri == null) return null;
+        try (OutputStream output = getContentResolver().openOutputStream(uri)) {
+            if (output == null) return null;
+            output.write(png);
+        } catch (IOException exception) {
+            return null;
+        }
+        markGalleryImageReady(uri);
+        return uri;
+    }
+
+    private Uri insertPendingGalleryImage() {
         ContentValues values = new ContentValues();
         values.put(MediaStore.Images.Media.DISPLAY_NAME, "MeQR_" + System.currentTimeMillis() + ".png");
         values.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
@@ -3135,7 +3882,19 @@ public final class MainActivity extends Activity {
             values.put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/MeQR");
             values.put(MediaStore.Images.Media.IS_PENDING, 1);
         }
-        Uri uri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+        return getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+    }
+
+    private void markGalleryImageReady(Uri uri) {
+        if (Build.VERSION.SDK_INT >= 29) {
+            ContentValues values = new ContentValues();
+            values.put(MediaStore.Images.Media.IS_PENDING, 0);
+            getContentResolver().update(uri, values, null, null);
+        }
+    }
+
+    private Uri saveBitmapToGallery(Bitmap bitmap) {
+        Uri uri = insertPendingGalleryImage();
         if (uri == null) {
             return null;
         }
@@ -3147,11 +3906,7 @@ public final class MainActivity extends Activity {
         } catch (IOException exception) {
             return null;
         }
-        if (Build.VERSION.SDK_INT >= 29) {
-            values.clear();
-            values.put(MediaStore.Images.Media.IS_PENDING, 0);
-            getContentResolver().update(uri, values, null, null);
-        }
+        markGalleryImageReady(uri);
         return uri;
     }
 
@@ -3159,6 +3914,7 @@ public final class MainActivity extends Activity {
     private void showShareMenu(MeQrProfile profile) {
         List<ActionSheetItem> actions = new ArrayList<>();
         actions.add(new ActionSheetItem("QR", i18n.t("meqrProfileCode"), false, () -> showMeQrCode(profile)));
+        actions.add(new ActionSheetItem("✦", i18n.t("shareCardEntry"), false, () -> openShareCardGenerator(profile)));
         actions.add(new ActionSheetItem("◎", i18n.t("encounters"), false, this::showEncounters));
         actions.add(new ActionSheetItem("▤", i18n.t("events"), false, this::showEventCenter));
         showActionSheet(cardTitle(profile), actions);
@@ -3167,10 +3923,6 @@ public final class MainActivity extends Activity {
     // Leading menu acts on the current card.
     private void showCardMenu(MeQrProfile profile, int index) {
         List<ActionSheetItem> actions = new ArrayList<>();
-        actions.add(new ActionSheetItem("list", i18n.t("cardList"), false, () -> {
-            showingCardList = true;
-            renderMain();
-        }));
         actions.add(new ActionSheetItem("✎", i18n.t("edit"), false, () -> showEditor(profile)));
         if (profiles.size() > 1) {
             if (index > 0) {
@@ -3387,6 +4139,7 @@ public final class MainActivity extends Activity {
         content.addView(settingsSectionHeader(i18n.t("settingsData")));
         LinearLayout data = settingsGroup();
         data.addView(settingsRow(dialog, "↻", i18n.t("syncTitle"), i18n.t("syncSettingsSubtitle"), () -> new ProfileSyncScreen(this, profiles, store, this::renderMain).show()));
+        data.addView(separator());
         data.addView(settingsRow(dialog, "↓", i18n.t("backupData"), null, () -> {
             Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
             intent.addCategory(Intent.CATEGORY_OPENABLE);
@@ -3403,6 +4156,18 @@ public final class MainActivity extends Activity {
             startActivityForResult(intent, PICK_IMPORT_BACKUP);
         }));
         content.addView(data);
+
+        content.addView(settingsSectionHeader(i18n.t("recoveryTitle")));
+        LinearLayout recovery = settingsGroup();
+        recovery.addView(settingsRow(dialog, "◇", i18n.t("recoveryManage"), null, () -> {
+            MeQrProfile target = profiles.isEmpty() ? null
+                    : profiles.get(Math.max(0, Math.min(currentPage, profiles.size() - 1)));
+            RecoveryCodeSheet.showManage(this, profiles, store, target, this::renderMain);
+        }));
+        recovery.addView(separator());
+        recovery.addView(settingsRow(dialog, "⇢", i18n.t("recoveryRecoverEntry"), null,
+                () -> RecoveryCodeSheet.showRecover(this, profiles, store, this::renderMain)));
+        content.addView(recovery);
 
         scroll.addView(content);
         page.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
@@ -3511,7 +4276,6 @@ public final class MainActivity extends Activity {
                 syncOnboardingFields();
                 renderOnboardingStep(dialog, content, onboardingStep - 1);
             } else if (onboardingStep >= 6) {
-                showingCardList = false;
                 dialog.dismiss();
                 renderMain();
             } else {
@@ -3528,15 +4292,7 @@ public final class MainActivity extends Activity {
             editSession = null;
         });
         dialog.show();
-        Window window = dialog.getWindow();
-        if (window != null) {
-            window.setBackgroundDrawable(new ColorDrawable(Ui.BG));
-            window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
-            window.setStatusBarColor(Ui.BG_TOP);
-            window.setNavigationBarColor(Ui.BG);
-            window.getDecorView().setSystemUiVisibility(systemBarFlags());
-            window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
-        }
+        Ui.fullscreenDialogWindow(dialog, Ui.BG_TOP, Ui.BG, systemBarFlags());
     }
 
     private void renderOnboardingStep(Dialog dialog, LinearLayout content, int step) {
@@ -3627,9 +4383,9 @@ public final class MainActivity extends Activity {
 
             LinearLayout identity = panel();
             editSession.name = field(i18n.t("profileName"), editSession.profile.name, false);
-            editSession.subtitle = field(i18n.t("bio"), editSession.profile.subtitle, true);
             identity.addView(editSession.name);
             identity.addView(separator());
+            editSession.subtitle = field(i18n.t("bio"), editSession.profile.subtitle, true);
             identity.addView(editSession.subtitle);
             body.addView(identity);
         } else if (step == 2) {
@@ -3896,11 +4652,19 @@ public final class MainActivity extends Activity {
         Button start = filledButton(i18n.t("setupStart"));
         start.setOnClickListener(v -> renderOnboardingStep(dialog, content, 1));
         body.addView(start, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)));
-        Button sync = quietButton("使用同步码，从另一台手机快速开始");
+        Button sync = quietButton(i18n.t("setupSync"));
         sync.setOnClickListener(v -> { dialog.dismiss(); new ProfileSyncScreen(this, profiles, store, this::renderMain).show(); });
         LinearLayout.LayoutParams syncParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50));
         syncParams.setMargins(0, dp(10), 0, 0);
         body.addView(sync, syncParams);
+        Button recover = quietButton(i18n.t("recoveryRecoverEntry"));
+        recover.setOnClickListener(v -> {
+            dialog.dismiss();
+            RecoveryCodeSheet.showRecover(this, profiles, store, this::renderMain);
+        });
+        LinearLayout.LayoutParams recoverParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50));
+        recoverParams.setMargins(0, dp(8), 0, 0);
+        body.addView(recover, recoverParams);
         Button later = quietButton(i18n.t("cancel"));
         later.setOnClickListener(v -> confirmDiscard(() -> {
             getSharedPreferences("settings", MODE_PRIVATE).edit().remove("onboardingDraft").apply();
@@ -4038,7 +4802,6 @@ public final class MainActivity extends Activity {
         }
         getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean(ONBOARDING_VERSION, true).remove("onboardingDraft").apply();
         currentPage = Math.max(0, profiles.size() - 1);
-        showingCardList = false;
         return true;
     }
 
@@ -4097,8 +4860,18 @@ public final class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        destroying = true;
         cancelPendingPreview();
         previewExecutor.shutdownNow();
+        // 显式释放分享卡 screen 的 executor/回调和 Bitmap，不能只依赖 Dialog 的
+        // dismiss 监听（L-05）。
+        ShareCardGeneratorScreen screen = shareCardScreen;
+        shareCardScreen = null;
+        shareCardProfile = null;
+        if (screen != null) {
+            screen.dismiss();
+            screen.dispose();
+        }
         super.onDestroy();
     }
 
@@ -4117,11 +4890,19 @@ public final class MainActivity extends Activity {
         if (editSession == null) {
             return;
         }
-        if (editSession.name != null) {
-            editSession.profile.name = editSession.name.getText().toString().trim();
+        if (editSession.nameRichEditor != null) {
+            RichText rich = editSession.nameRichEditor.getRichText();
+            editSession.profile.setRichName(rich.plainText().trim().isEmpty()
+                    ? RichText.plain(i18n.t("appName"), true)
+                    : rich.trimmed());
+        } else if (editSession.name != null) {
+            editSession.profile.setPlainName(editSession.name.getText().toString().trim());
         }
-        if (editSession.subtitle != null) {
-            editSession.profile.subtitle = editSession.subtitle.getText().toString().trim();
+        if (editSession.subtitleRichEditor != null) {
+            editSession.profile.setRichSubtitle(
+                    editSession.subtitleRichEditor.getRichText().trimmed());
+        } else if (editSession.subtitle != null) {
+            editSession.profile.setPlainSubtitle(editSession.subtitle.getText().toString().trim());
         }
         if (editSession.passSubtitle != null) {
             editSession.profile.passSubtitle = limitPassSubtitle(value(editSession.passSubtitle, ""));
@@ -4357,6 +5138,19 @@ public final class MainActivity extends Activity {
         TextView version = Ui.text(this, i18n.t("version") + " " + appVersionName(), Ui.MUTED, 13);
         version.setGravity(Gravity.CENTER);
         version.setPadding(0, dp(4), 0, dp(14));
+        // Hidden beta-enrollment easter egg: five version taps within two seconds.
+        final int[] versionTapCount = {0};
+        final long[] lastVersionTapAt = {0L};
+        version.setOnClickListener(v -> {
+            long now = android.os.SystemClock.elapsedRealtime();
+            versionTapCount[0] = now - lastVersionTapAt[0] < 2000L
+                    ? versionTapCount[0] + 1 : 1;
+            lastVersionTapAt[0] = now;
+            if (versionTapCount[0] >= 5) {
+                versionTapCount[0] = 0;
+                BetaEnrollmentSheet.showPrompt(this, i18n);
+            }
+        });
         root.addView(version);
 
         root.addView(section(i18n.t("website")));
@@ -4461,7 +5255,15 @@ public final class MainActivity extends Activity {
     }
 
     private TextView showExchangeCodeSheet(MeQrProfile profile, MeQrExchangeCodeStore.Record code) {
-        Bitmap currentCode = QrCodeGenerator.generateColorLayered(code.payload, code.avatar, 960);
+        Bitmap generatedCode;
+        try {
+            generatedCode = QrCodeGenerator.generateColorLayered(code.payload, code.avatar, 960);
+        } catch (IllegalArgumentException exception) {
+            // 极端情况下 payload 异常，退化为空白位图，保证弹窗可用。
+            generatedCode = Bitmap.createBitmap(960, 960, Bitmap.Config.ARGB_8888);
+            generatedCode.eraseColor(Color.WHITE);
+        }
+        final Bitmap currentCode = generatedCode;
         Dialog dialog = new Dialog(this, android.R.style.Theme_Material_Light_NoActionBar);
         FrameLayout shell = new FrameLayout(this);
         addPageBackground(shell, profile);
@@ -4957,14 +5759,6 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private boolean isHttpUrl(String value) {
-        if (value == null) {
-            return false;
-        }
-        String lower = value.toLowerCase(Locale.US);
-        return lower.startsWith("http://") || lower.startsWith("https://");
-    }
-
     private boolean resolveActivity(Intent intent) {
         return intent.resolveActivity(getPackageManager()) != null;
     }
@@ -5285,7 +6079,8 @@ public final class MainActivity extends Activity {
                     info.addView(subtitle);
                 }
                 if (record.eventTitle != null && !record.eventTitle.isEmpty()) {
-                    TextView event = Ui.text(this, "◈ " + record.eventTitle, Ui.BLUE, 12);
+                    TextView event = Ui.text(this, "◈ " + (MeQrEvent.DEFAULT_EVENT_ID.equals(record.eventId)
+                            ? i18n.t("defaultEventTitle") : record.eventTitle), Ui.BLUE, 12);
                     event.setPadding(0, dp(3), 0, 0);
                     info.addView(event);
                 }
@@ -5338,9 +6133,10 @@ public final class MainActivity extends Activity {
         LinearLayout identityText = new LinearLayout(this);
         identityText.setOrientation(LinearLayout.VERTICAL);
         identityText.setPadding(dp(14), 0, 0, 0);
-        identityText.addView(Ui.boldText(this,
+        TextView identityName = Ui.boldText(this,
                 record.name == null || record.name.trim().isEmpty() ? i18n.t("unknownContact") : record.name.trim(),
-                Ui.TEXT, 20));
+                Ui.TEXT, 20);
+        identityText.addView(identityName);
         if (record.subtitle != null && !record.subtitle.trim().isEmpty()) {
             TextView identitySubtitle = Ui.text(this, record.subtitle.trim(), Ui.MUTED, 14);
             identitySubtitle.setMaxLines(4);
@@ -5583,17 +6379,6 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private int parseUiColor(String value, int fallback) {
-        if (value == null || value.trim().isEmpty()) {
-            return fallback;
-        }
-        try {
-            return Color.parseColor(value.trim());
-        } catch (IllegalArgumentException exception) {
-            return fallback;
-        }
-    }
-
     private Button linkButton(String text, String url) {
         Button button = actionButton(text);
         button.setOnClickListener(v -> startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))));
@@ -5605,6 +6390,8 @@ public final class MainActivity extends Activity {
         copy.id = source.id;
         copy.name = source.name;
         copy.subtitle = source.subtitle;
+        copy.setRichName(source.richName());
+        copy.setRichSubtitle(source.richSubtitle());
         copy.platform = source.platform;
         copy.customPlatformName = source.customPlatformName;
         copy.qrContent = source.qrContent;
@@ -5633,20 +6420,16 @@ public final class MainActivity extends Activity {
         copy.cornerRadius = source.cornerRadius;
         copy.cardOpacity = source.cardOpacity;
         copy.cardGlassEnabled = source.cardGlassEnabled;
+        copy.cardGlassStrength = source.resolvedCardGlassStrength();
+        copy.cardDecorations.clear();
+        for (CardDecoration decoration : source.cardDecorations) {
+            CardDecoration clone = new CardDecoration(decoration.slot, decoration.imagePath, decoration.rotation, decoration.scale);
+            if (decoration.hasPosition()) clone.setPosition(decoration.x, decoration.y);
+            copy.cardDecorations.add(clone);
+        }
         copy.createdAt = source.createdAt;
         copy.sortOrder = source.sortOrder;
         return copy;
-    }
-
-    private String joinTags(List<String> tags) {
-        StringBuilder builder = new StringBuilder();
-        for (String tag : tags) {
-            if (builder.length() > 0) {
-                builder.append('\n');
-            }
-            builder.append(tag);
-        }
-        return builder.toString();
     }
 
     private String joinTagsInline(List<String> tags) {
@@ -5717,17 +6500,8 @@ public final class MainActivity extends Activity {
         return view;
     }
 
-    private TextView label(String text) {
-        TextView view = new TextView(this);
-        view.setText(text);
-        view.setTextSize(14);
-        view.setTextColor(Ui.MUTED);
-        view.setPadding(0, dp(8), 0, dp(4));
-        return view;
-    }
-
     private EditText field(String hint, String value, boolean multiline) {
-        EditText edit = new EditText(this);
+        EditText edit = new RichEditText(this);
         edit.setHint(hint);
         edit.setText(value);
         edit.setTextSize(18);
@@ -5741,19 +6515,6 @@ public final class MainActivity extends Activity {
         edit.setInputType(multiline ? InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE : InputType.TYPE_CLASS_TEXT);
         edit.setSelectAllOnFocus(false);
         return edit;
-    }
-
-    private EditText colorField(String hint, String value) {
-        EditText edit = field(hint + " (#RRGGBB)", value, false);
-        edit.setInputType(InputType.TYPE_CLASS_TEXT);
-        return edit;
-    }
-
-    private Button toolbarButton(String text) {
-        Button button = pillButton(text, true);
-        button.setText(text);
-        button.setTextSize(18);
-        return button;
     }
 
     private Button smallButton(String text) {
@@ -5783,19 +6544,6 @@ public final class MainActivity extends Activity {
         return button;
     }
 
-    private Button fabButton(String text) {
-        Button button = new UiIcons.IconButton(this);
-        normalizeButton(button);
-        button.setText(text);
-        button.setAllCaps(false);
-        button.setTextColor(Color.WHITE);
-        button.setTextSize(30);
-        button.setGravity(Gravity.CENTER);
-        button.setElevation(dp(8));
-        button.setBackground(Ui.tealButton(dp(33)));
-        return button;
-    }
-
     private Button lightIconButton(String text) {
         Button button = new UiIcons.IconButton(this);
         normalizeButton(button);
@@ -5819,18 +6567,6 @@ public final class MainActivity extends Activity {
         button.setGravity(Gravity.CENTER);
         button.setBackground(Ui.tealButton(dp(12)));
         return button;
-    }
-
-    private TextView chip(String text, int backgroundColor, int textColor) {
-        TextView chip = new TextView(this);
-        chip.setText(text);
-        chip.setTextColor(textColor);
-        chip.setTextSize(15);
-        chip.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        chip.setGravity(Gravity.CENTER);
-        chip.setPadding(dp(18), dp(8), dp(18), dp(8));
-        chip.setBackground(rounded(backgroundColor, dp(20)));
-        return chip;
     }
 
     private Button rowButton(String leading, String trailing) {
@@ -6000,22 +6736,51 @@ public final class MainActivity extends Activity {
         return drawable;
     }
 
+    private boolean pageBackgroundLight = true;
+
     private void addPageBackground(FrameLayout shell, MeQrProfile profile) {
         Bitmap bitmap = decodeBitmap(profile.backgroundPath, 1600);
         if (bitmap != null) {
+            pageBackgroundLight = isTopStripLight(bitmap);
             ImageView background = new ImageView(this);
             background.setImageBitmap(bitmap);
             background.setScaleType(ImageView.ScaleType.CENTER_CROP);
             background.setAlpha(1.0f);
             shell.addView(background, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         } else {
+            int solidColor = CardRenderer.parseColor(profile.backgroundColor, Color.WHITE);
+            pageBackgroundLight = relativeLuminance(solidColor) > 0.55;
             View solid = new View(this);
-            solid.setBackgroundColor(CardRenderer.parseColor(profile.backgroundColor, Color.WHITE));
+            solid.setBackgroundColor(solidColor);
             shell.addView(solid, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         }
         View wash = new View(this);
         wash.setBackgroundColor(Color.argb(14, 255, 255, 255));
         shell.addView(wash, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    /** 状态栏区域（CENTER_CROP 显示后的顶部一条）平均亮度是否偏亮，用于决定状态栏图标明暗。 */
+    private boolean isTopStripLight(Bitmap bitmap) {
+        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+        float scale = Math.max((float) dm.widthPixels / bitmap.getWidth(),
+                (float) dm.heightPixels / bitmap.getHeight());
+        float srcTop = Math.max(0f, (bitmap.getHeight() - dm.heightPixels / scale) / 2f);
+        int strip = Math.max(1, (int) ((statusTop() * 1.6f) / scale));
+        int y0 = Math.min(bitmap.getHeight() - 1, (int) srcTop);
+        int y1 = Math.min(bitmap.getHeight(), y0 + strip);
+        double sum = 0;
+        int count = 0;
+        for (int y = y0; y < y1; y += 3) {
+            for (int x = 0; x < bitmap.getWidth(); x += 3) {
+                sum += relativeLuminance(bitmap.getPixel(x, y));
+                count++;
+            }
+        }
+        return count == 0 || (sum / count) > 0.55;
+    }
+
+    private static double relativeLuminance(int color) {
+        return (0.299 * Color.red(color) + 0.587 * Color.green(color) + 0.114 * Color.blue(color)) / 255.0;
     }
 
     private Bitmap decodeBitmap(String path) {
@@ -6037,7 +6802,7 @@ public final class MainActivity extends Activity {
         }
         BitmapFactory.Options options = new BitmapFactory.Options();
         options.inSampleSize = 1;
-        while (Math.max(bounds.outWidth / options.inSampleSize, bounds.outHeight / options.inSampleSize) > maxDimension) {
+        while (Math.max(bounds.outWidth / options.inSampleSize, bounds.outHeight / options.inSampleSize) > Math.max(1, Math.min(maxDimension, 3071))) {
             options.inSampleSize *= 2;
         }
         options.inPreferredConfig = Bitmap.Config.ARGB_8888;
@@ -6068,18 +6833,6 @@ public final class MainActivity extends Activity {
         paint.setShader(new BitmapShader(scaled, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
         canvas.drawCircle(size / 2f, size / 2f, size / 2f, paint);
         return output;
-    }
-
-    private int readableQrColor(int color) {
-        int red = Color.red(color);
-        int green = Color.green(color);
-        int blue = Color.blue(color);
-        double luminance = 0.2126 * red + 0.7152 * green + 0.0722 * blue;
-        int spread = Math.max(red, Math.max(green, blue)) - Math.min(red, Math.min(green, blue));
-        if (luminance > 95 || spread < 42) {
-            return Color.rgb(20, 20, 20);
-        }
-        return color;
     }
 
     private void styleSeek(SeekBar seekBar) {
@@ -6193,9 +6946,15 @@ public final class MainActivity extends Activity {
 
     private static final class EditSession {
         final MeQrProfile profile;
+        LinearLayout decorationControls;
+        TextView decorationHeader;
+        Button decorationOnCard;
+        boolean importingDecoration;
         final java.util.Set<String> recordedTagKeys = new java.util.HashSet<>();
         EditText name;
         EditText subtitle;
+        RichTextEditor nameRichEditor;
+        RichTextEditor subtitleRichEditor;
         EditText passSubtitle;
         EditText tags;
         TextView tagCount;
@@ -6225,12 +6984,14 @@ public final class MainActivity extends Activity {
     private enum CropMode {
         AVATAR,
         BACKGROUND,
-        BANNER
+        BANNER,
+        SHARE_CARD
     }
 
     private final class CropImageView extends View {
         private final Bitmap source;
         private final CropMode mode;
+        private final float aspectRatioOverride;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private float scale = 1f;
         private float minScale = 1f;
@@ -6242,9 +7003,14 @@ public final class MainActivity extends Activity {
         private RectF cropRect = new RectF();
 
         CropImageView(Activity context, Bitmap source, CropMode mode) {
+            this(context, source, mode, 0f);
+        }
+
+        CropImageView(Activity context, Bitmap source, CropMode mode, float aspectRatioOverride) {
             super(context);
             this.source = source;
             this.mode = mode;
+            this.aspectRatioOverride = aspectRatioOverride;
             setBackgroundColor(Color.BLACK);
         }
 
@@ -6256,7 +7022,8 @@ public final class MainActivity extends Activity {
                 cropRect.set((w - size) / 2f, (h - size) / 2f, (w + size) / 2f, (h + size) / 2f);
             } else {
                 float width = w - margin * 2f;
-                float aspectRatio = mode == CropMode.BANNER ? 143f / 68f : 9f / 16f;
+                float aspectRatio = aspectRatioOverride > 0 ? aspectRatioOverride
+                        : mode == CropMode.BANNER ? 143f / 68f : 9f / 16f;
                 float height = width / aspectRatio;
                 if (height > h - margin * 2f) {
                     height = h - margin * 2f;
@@ -6338,8 +7105,18 @@ public final class MainActivity extends Activity {
 
         Bitmap crop() {
             constrainOffsets();
-            int outWidth = mode == CropMode.AVATAR ? 720 : mode == CropMode.BANNER ? 1430 : 1080;
-            int outHeight = mode == CropMode.AVATAR ? 720 : mode == CropMode.BANNER ? 680 : 1920;
+            int outWidth;
+            int outHeight;
+            if (mode == CropMode.SHARE_CARD) {
+                // Share-card backgrounds export at the canvas aspect, long edge 1920.
+                float ratio = aspectRatioOverride > 0 ? aspectRatioOverride
+                        : cropRect.width() / Math.max(1f, cropRect.height());
+                outWidth = ratio >= 1f ? 1920 : Math.max(1, Math.round(1920 * ratio));
+                outHeight = ratio >= 1f ? Math.max(1, Math.round(1920 / ratio)) : 1920;
+            } else {
+                outWidth = mode == CropMode.AVATAR ? 720 : mode == CropMode.BANNER ? 1430 : 1080;
+                outHeight = mode == CropMode.AVATAR ? 720 : mode == CropMode.BANNER ? 680 : 1920;
+            }
             Bitmap output = Bitmap.createBitmap(outWidth, outHeight, Bitmap.Config.ARGB_8888);
             Canvas canvas = new Canvas(output);
             canvas.drawColor(Color.TRANSPARENT);

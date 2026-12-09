@@ -174,7 +174,9 @@ final class TagReport {
                 if (submitter == null) {
                     try {
                         TagReportOutbox outbox = TagReportOutbox.get(activity);
-                        outbox.enqueue(payload); outbox.kick(); dialog.dismiss();
+                        outbox.enqueue(payload); outbox.kick();
+                        AppLog.event(activity, "tag_report_submit", "queued");
+                        dialog.dismiss();
                         String boundCode = payload.optString("support_code");
                         if (!boundCode.isEmpty()) {
                             new AlertDialog.Builder(Ui.dialogContext(activity)).setTitle(i18n.t("tagReportSent"))
@@ -201,6 +203,7 @@ final class TagReport {
                     } catch (Exception exception) {
                         failure = i18n.t(exception instanceof RateLimited ? "tagReportLimited" : "tagReportFailed");
                     }
+                    AppLog.event(activity, "tag_report_submit", failure == null ? "ok" : "failed");
                     String receipt = ticket, message = failure;
                     activity.runOnUiThread(() -> {
                         if (activity.isFinishing() || activity.isDestroyed() || !dialog.isShowing()) return;

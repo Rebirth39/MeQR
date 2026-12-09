@@ -49,12 +49,9 @@ public final class TicketInstrumentation extends Instrumentation {
             waitNode("Your first card is ready");
             click("Finish Setup");
             check(getTargetContext().getSharedPreferences("settings", 0).getBoolean("android_profile_v1", false), "Completion not saved");
-            sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
+            // 卡片列表已移除：完成引导后直接停在卡片主页（系统 Back 会把 App 退到后台，测试里不按）。
             waitNode("Ticket Test");
-            click("Ticket Test");
-            sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
-            check((Boolean) field("showingCardList"), "Pager Back did not show list");
-            screenshot("ticket-android-list");
+            screenshot("ticket-android-home");
             runOnMainSync(() -> invoke("showEditor", new Class<?>[]{MeQrProfile.class}, new Object[]{null}));
             waitForIdleSync();
             waitNode("New Profile");

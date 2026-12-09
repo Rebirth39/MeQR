@@ -83,22 +83,20 @@ public final class UiAuditInstrumentation extends Instrumentation {
             pass("Library query retention, fifteen-tag limit and overflow retry");
             click("continue");
             click("finishSetup");
-            sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
             waitForIdleSync();
             onMain(() -> {
-                check(session() == null, "Back closes completed onboarding");
-                check(!(Boolean) field(activity, "showingCardList"), "Back shows card homepage");
+                check(session() == null, "Completed onboarding closes editor");
                 check(new ProfileStore(activity).load().size() == 1, "Card persists");
                 invoke("showEditor", new Class<?>[]{MeQrProfile.class}, profiles().get(0));
             });
-            pass("Completed onboarding Back opens saved card");
+            pass("Completed onboarding shows saved card");
             onMain(this::checkTemplateLayout);
             onMain(this::checkSettingsLayout);
             pass("Narrow template controls and settings rows retain complete text");
             onMain(() -> ((EditText) field(session(), "name")).setText("Saved edit"));
             click("save");
             onMain(() -> {
-                check(session() == null && !(Boolean) field(activity, "showingCardList"), "Save returns to card");
+                check(session() == null, "Save returns to card");
                 check(new ProfileStore(activity).load().get(0).name.equals("Saved edit"), "Edit saved");
                 invoke("showEditor", new Class<?>[]{MeQrProfile.class}, profiles().get(0));
                 ((EditText) field(session(), "name")).setText("Discarded edit");

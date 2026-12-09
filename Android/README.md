@@ -2,6 +2,8 @@
 
 Native Android adaptation of MeQR. This project is intentionally separate from the iOS codebase.
 
+1.7.0 (19) release preparation: Project Sekai CP/CB tags, ordinary white-background tags, independent frosting strength, tag responsiveness, a 15-tag limit, automatic first-party activity counts, and restored settings icons. See [release preparation](docs/release-1.7.0.md) for platform differences, validation, and remaining release checks.
+
 Implemented in Android 1.0.3 (4):
 
 - Create multi-platform profile cards with avatar, intro text, appearance settings, background image, tags, and multiple QR entries.
@@ -39,3 +41,4 @@ Privacy and network behavior:
 - Profile cards are stored locally as JSON, with selected images copied into app storage.
 - Creating an online MeQR exchange code uploads the selected profile data to the MeQR API. The app keeps a compact offline fallback in the generated code.
 - The app does not include advertising or analytics SDKs.
+- First-party activity counts run automatically without an in-app prompt or control. Synced cards are deduplicated by their existing cloud profile ID; unsynced installations send only day/month count flags. See [activity statistics](docs/activity-statistics.md) for the counting scope and data handling.

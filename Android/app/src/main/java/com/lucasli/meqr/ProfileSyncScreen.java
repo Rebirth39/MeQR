@@ -29,18 +29,26 @@ final class ProfileSyncScreen {
     private final ProfileSyncClient client;
     private final I18n i18n;
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
+    private final boolean joinFirst;
+    private boolean joinScrolled;
     private Dialog dialog;
     private Context ui;
     private LinearLayout content;
+    private ScrollView scrollView;
     private MeQrProfile selected;
     private JSONObject binding,devices;
     private String invite="",message="";
     private boolean busy;
     private EditText code;
     interface Work {void run() throws Exception;}
-    ProfileSyncScreen(Activity a,List<MeQrProfile> p,ProfileStore s,Runnable refreshed) {activity=a;profiles=p;store=s;this.refreshed=refreshed;client=new ProfileSyncClient(a);i18n=new I18n(a);selected=p.isEmpty()?null:p.get(0);}
+    ProfileSyncScreen(Activity a,List<MeQrProfile> p,ProfileStore s,Runnable refreshed) {this(a,p,s,refreshed,false);}
+    ProfileSyncScreen(Activity a,List<MeQrProfile> p,ProfileStore s,Runnable refreshed,boolean joinFirst) {activity=a;profiles=p;store=s;this.refreshed=refreshed;this.joinFirst=joinFirst;client=new ProfileSyncClient(a);i18n=new I18n(a);selected=p.isEmpty()?null:p.get(0);}
     void show() {
-        dialog=new Dialog(activity);ui=dialog.getContext();dialog.setOnDismissListener(d->{worker.shutdown();refreshed.run();});render();dialog.show();
+        dialog=new Dialog(activity);ui=dialog.getContext();dialog.setOnDismissListener(d->{worker.shutdown();refreshed.run();
+            List<String> profileIDs = new ArrayList<>();
+            for (MeQrProfile profile : profiles) profileIDs.add(profile.id);
+            ActivityReporter.schedule(activity, profileIDs);
+        });render();dialog.show();
         android.view.Window window=dialog.getWindow();
         if(window!=null){
             window.setBackgroundDrawable(new ColorDrawable(Ui.BG));
@@ -97,7 +105,7 @@ final class ProfileSyncScreen {
     }
     private void render() {
         if(activity.isFinishing())return;
-        ScrollView scroll=new ScrollView(ui);scroll.setBackground(Ui.gradient(Ui.BG_TOP,Ui.BG,0));
+        ScrollView scroll=new ScrollView(ui);scroll.setBackground(Ui.gradient(Ui.BG_TOP,Ui.BG,0));scrollView=scroll;
         content=new LinearLayout(ui);content.setOrientation(LinearLayout.VERTICAL);
         int pad=dp(20);content.setPadding(pad,dp(16),pad,pad);scroll.addView(content);dialog.setContentView(scroll);
         scroll.setOnApplyWindowInsetsListener((v,insets)->{
@@ -108,6 +116,8 @@ final class ProfileSyncScreen {
         content.addView(body(i18n.t("syncIntro2")));
         content.addView(body(i18n.t("syncIntro3")));
         if(busy){ProgressBar p=new ProgressBar(ui);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,ViewGroup.LayoutParams.WRAP_CONTENT);lp.gravity=Gravity.CENTER_HORIZONTAL;lp.setMargins(0,dp(24),0,0);content.addView(p,lp);TextView t=body(i18n.t("syncSyncing"));t.setGravity(Gravity.CENTER);t.setTextColor(Ui.TEXT);t.setTextSize(16);content.addView(t);return;}
+        // 恢复流程可能替换同一 id 的卡片对象，按 id 重新对齐当前选择。
+        if(selected!=null)for(MeQrProfile p:profiles)if(p.id.equals(selected.id)){selected=p;break;}
         LinearLayout mine=card(i18n.t("syncLocalCards"));
         if(!profiles.isEmpty()) {
             List<String> names=new ArrayList<>();for(MeQrProfile p:profiles)names.add(p.name);
@@ -128,15 +138,6 @@ final class ProfileSyncScreen {
             else {
                 TextView status=Ui.boldText(ui,(binding.optString("role").equals("owner")?i18n.t("syncRoleOwner"):i18n.t("syncRoleBound"))+" · "+i18n.t("syncCloudVersion")+" "+binding.optInt("revision"),Ui.TEAL,14);status.setPadding(0,dp(10),0,0);mine.addView(status);
                 primary(mine,i18n.t("syncNow"),()->sync(null));ghost(mine,i18n.t("syncRefreshDevices"),()->run(this::loadDevices));
-                if(binding.optString("role").equals("owner")) {
-                    ghost(mine,i18n.t("syncGenerateCode"),()->run(()->{invite=client.api(ProfileSyncClient.path(binding)+"/invite","POST",binding.getString("token"),new JSONObject()).getString("code");loadDevices();}));
-                    if(!invite.isEmpty()){
-                        TextView shown=Ui.boldText(ui,formatCode(invite),Ui.TEAL,22);shown.setGravity(Gravity.CENTER);shown.setLetterSpacing(0.12f);shown.setTypeface(Typeface.MONOSPACE,Typeface.BOLD);
-                        shown.setBackground(Ui.rounded(Ui.SURFACE_2,dp(12),Ui.BORDER,dp(1)));shown.setPadding(dp(12),dp(14),dp(12),dp(14));
-                        LinearLayout.LayoutParams lp=fillWidth();lp.setMargins(0,dp(10),0,0);mine.addView(shown,lp);
-                        primary(mine,i18n.t("syncCopyCode"),()->{((ClipboardManager)activity.getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText(i18n.t("meqrBindingCode"),formatCode(invite)));message=i18n.t("syncCopied");render();});
-                    }
-                }
             }
         }
         if(selected!=null&&binding!=null) {
@@ -166,6 +167,15 @@ final class ProfileSyncScreen {
             JSONArray waiting=devices.optJSONArray("pending");if(binding.optString("role").equals("owner")&&waiting!=null&&waiting.length()>0){TextView pendingNote=section(i18n.t("syncPendingDevices"));pendingNote.setPadding(0,dp(12),0,0);deviceCard.addView(pendingNote);for(int i=0;i<waiting.length();i++){JSONObject d=waiting.optJSONObject(i);if(d!=null)primary(deviceCard,i18n.tf("syncAllowName",d.optString("name")),()->run(()->{client.api(ProfileSyncClient.path(binding)+"/approve/"+d.getString("id"),"POST",binding.getString("token"),new JSONObject());loadDevices();message=i18n.t("syncAllowed");}));}}
         }
         LinearLayout joinCard=card(i18n.t("syncJoinSection"));JSONObject pending=null;try{pending=client.secret("pendingJoin");}catch(Exception e){message=e.getLocalizedMessage();}
+        if(binding!=null&&binding.optString("role").equals("owner")) {
+            ghost(joinCard,i18n.t("syncGenerateCode"),()->run(()->{invite=client.api(ProfileSyncClient.path(binding)+"/invite","POST",binding.getString("token"),new JSONObject()).getString("code");loadDevices();}));
+            if(!invite.isEmpty()){
+                TextView shown=Ui.boldText(ui,formatCode(invite),Ui.TEAL,22);shown.setGravity(Gravity.CENTER);shown.setLetterSpacing(0.12f);shown.setTypeface(Typeface.MONOSPACE,Typeface.BOLD);
+                shown.setBackground(Ui.rounded(Ui.SURFACE_2,dp(12),Ui.BORDER,dp(1)));shown.setPadding(dp(12),dp(14),dp(12),dp(14));
+                LinearLayout.LayoutParams lp=fillWidth();lp.setMargins(0,dp(10),0,0);joinCard.addView(shown,lp);
+                primary(joinCard,i18n.t("syncCopyCode"),()->{((ClipboardManager)activity.getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText(i18n.t("meqrBindingCode"),formatCode(invite)));message=i18n.t("syncCopied");render();});
+            }
+        }
         code=new EditText(ui);code.setTextColor(Ui.TEXT);code.setHintTextColor(Ui.DIM);code.setSingleLine(true);code.setHint("____-____-____-____");
         code.setTextSize(20);code.setTypeface(Typeface.MONOSPACE,Typeface.BOLD);code.setLetterSpacing(0.12f);code.setGravity(Gravity.CENTER);
         code.setBackground(Ui.rounded(Ui.SURFACE_2,dp(12),Ui.BORDER,dp(1)));code.setPadding(dp(12),dp(14),dp(12),dp(14));
@@ -177,6 +187,7 @@ final class ProfileSyncScreen {
         if(pending!=null)ghost(joinCard,i18n.t("syncCancelJoin"),()->run(()->{client.saveSecret("pendingJoin",null);message=i18n.t("syncJoinCancelled");}));
         TextView note=body(i18n.t("syncJoinHint"));note.setPadding(0,dp(4),0,dp(8));joinCard.addView(note);
         if(!message.isEmpty()){TextView t=Ui.boldText(ui,message,Ui.TEXT,15);t.setPadding(0,dp(2),0,dp(14));content.addView(t);}
+        if(joinFirst&&!joinScrolled&&scrollView!=null){joinScrolled=true;scrollView.postDelayed(()->scrollView.fullScroll(View.FOCUS_DOWN),120);}
         ghost(content,i18n.t("done"),()->dialog.dismiss());
     }
     private void run(Work work) {

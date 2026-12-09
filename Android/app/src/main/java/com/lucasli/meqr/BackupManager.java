@@ -20,6 +20,8 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
 
+import org.json.JSONObject;
+
 /**
  * Exports profiles.json plus all card images as a single zip, and restores
  * from such a zip. The current data file is preserved as profiles.json.pre-restore
@@ -42,7 +44,7 @@ final class BackupManager {
         Map<String, File> images = new LinkedHashMap<>();
         long totalBytes = data.length;
         for (MeQrProfile profile : profiles) {
-            for (String path : new String[]{profile.avatarPath, profile.backgroundPath, profile.bannerPath}) {
+            for (String path : profile.localImagePaths()) {
                 if (path == null || path.isEmpty()) continue;
                 File image = new File(path);
                 String name = image.getName();
@@ -55,7 +57,30 @@ final class BackupManager {
                 totalBytes += image.length();
             }
         }
-        if (images.size() + 1 > MAX_BACKUP_ENTRIES || totalBytes > MAX_BACKUP_BYTES) {
+
+        // 自定义分享卡背景不在 profiles.json 的 localImagePaths 里，单独收集并写
+        // sharecard.json 映射，恢复时再绑定回对应卡片（M-13）。
+        ShareCardState shareCardState = new ShareCardState(context);
+        Map<String, String> customBackgrounds = shareCardState.customBackgroundFiles();
+        Map<String, File> shareCardFiles = new LinkedHashMap<>();
+        org.json.JSONObject shareCardManifest = new org.json.JSONObject();
+        for (MeQrProfile profile : profiles) {
+            String path = customBackgrounds.get(profile.id);
+            if (path == null || path.isEmpty()) continue;
+            File image = new File(path);
+            if (!image.isFile()) continue;
+            String token = ShareCardState.safeFileToken(profile.id);
+            String entryName = token + "_" + image.getName();
+            shareCardFiles.put(entryName, image);
+            totalBytes += image.length();
+            try {
+                shareCardManifest.put(profile.id, "sharecard/" + entryName);
+            } catch (org.json.JSONException ignored) {
+                // ids are strings, so this cannot normally fail.
+            }
+        }
+        if (images.size() + shareCardFiles.size() + (shareCardManifest.length() == 0 ? 0 : 1) + 1
+                > MAX_BACKUP_ENTRIES || totalBytes > MAX_BACKUP_BYTES) {
             throw new IOException("Backup exceeds the supported restore limits.");
         }
         OutputStream output = context.getContentResolver().openOutputStream(target);
@@ -66,7 +91,13 @@ final class BackupManager {
             zip.putNextEntry(new ZipEntry("profiles.json"));
             zip.write(data);
             zip.closeEntry();
+            if (shareCardManifest.length() > 0) {
+                zip.putNextEntry(new ZipEntry("sharecard.json"));
+                zip.write(shareCardManifest.toString().getBytes(StandardCharsets.UTF_8));
+                zip.closeEntry();
+            }
             for (Map.Entry<String, File> image : images.entrySet()) addFile(zip, "images/" + image.getKey(), image.getValue());
+            for (Map.Entry<String, File> image : shareCardFiles.entrySet()) addFile(zip, "sharecard/" + image.getKey(), image.getValue());
         }
     }
 
@@ -138,7 +169,7 @@ final class BackupManager {
         List<MeQrProfile> restored = ProfileStore.decode(new String(Files.readAllBytes(restoredData.toPath()), StandardCharsets.UTF_8));
         Map<String, File> restoredImages = new LinkedHashMap<>();
         for (MeQrProfile profile : restored) {
-            for (String path : new String[]{profile.avatarPath, profile.backgroundPath, profile.bannerPath}) {
+            for (String path : profile.localImagePaths()) {
                 if (path == null || path.isEmpty()) continue;
                 String name = new File(path).getName();
                 File image = safeRestoreFile(tempDir, "images/" + name);
@@ -170,9 +201,46 @@ final class BackupManager {
             profile.avatarPath = restoredPath(profile.avatarPath, restoredPaths);
             profile.backgroundPath = restoredPath(profile.backgroundPath, restoredPaths);
             profile.bannerPath = restoredPath(profile.bannerPath, restoredPaths);
+            for (CardDecoration value : profile.cardDecorations) value.imagePath = restoredPath(value.imagePath, restoredPaths);
         }
+
+        restoreShareCardBackgrounds(tempDir, restored);
         new ProfileStore(context).save(restored);
         return restored;
+    }
+
+    /** 恢复备份中的自定义分享卡背景，并重写 prefs 路径（M-13）。 */
+    private void restoreShareCardBackgrounds(File tempDir, List<MeQrProfile> restored)
+            throws IOException {
+        File manifestFile = new File(tempDir, "sharecard.json");
+        if (!manifestFile.isFile()) return;
+        Map<String, MeQrProfile> byId = new LinkedHashMap<>();
+        for (MeQrProfile profile : restored) byId.put(profile.id, profile);
+        JSONObject manifest;
+        try {
+            manifest = new JSONObject(new String(Files.readAllBytes(manifestFile.toPath()),
+                    StandardCharsets.UTF_8));
+        } catch (Exception error) {
+            throw new IOException("Invalid share-card background manifest.", error);
+        }
+        ShareCardState state = new ShareCardState(context);
+        java.util.Iterator<String> keys = manifest.keys();
+        while (keys.hasNext()) {
+            String profileId = keys.next();
+            if (!byId.containsKey(profileId)) continue;
+            String entryName = manifest.optString(profileId, "");
+            if (entryName.isEmpty()) continue;
+            File image = safeRestoreFile(tempDir, entryName);
+            android.graphics.BitmapFactory.Options bounds = new android.graphics.BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            android.graphics.BitmapFactory.decodeFile(image.getAbsolutePath(), bounds);
+            if (!image.isFile() || bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+                throw new IOException("Backup contains an invalid share-card background.");
+            }
+            if (state.adoptCustomBackground(profileId, image) == null) {
+                throw new IOException("Could not restore share-card background.");
+            }
+        }
     }
 
     private static String restoredPath(String original, Map<String, String> paths) {

@@ -269,6 +269,15 @@ final class RemoteTagCatalog {
                 parsedChanges.add(new Change(changes.getJSONObject(i)));
             }
         }
+        java.util.Set<String> characterKeys = new java.util.HashSet<>();
+        for (Entry entry : parsed) {
+            if (!"character".equals(entry.kind)) continue;
+            for (String name : entry.searchableValues()) {
+                String key = TagPair.cnKey(name);
+                if (!key.isEmpty()) characterKeys.add(key);
+            }
+        }
+        characterNameKeys = Collections.unmodifiableSet(characterKeys);
         changelog = Collections.unmodifiableList(parsedChanges);
         entries = Collections.unmodifiableList(parsed);
         categories = Collections.unmodifiableList(parsedCategories);
@@ -425,6 +434,10 @@ final class RemoteTagCatalog {
     }
 
     static Entry entryFor(String value) { return entriesByKey.get(CardTagIndex.normalizedKey(value)); }
+
+    static boolean matchesCharacterName(String value) { return characterNameKeys.contains(TagPair.cnKey(value)); }
+
+    private static volatile java.util.Set<String> characterNameKeys = Collections.emptySet();
     static Entry entryByID(String id) {
         for (Entry entry : entries) if (entry.id.equals(id)) return entry;
         return null;

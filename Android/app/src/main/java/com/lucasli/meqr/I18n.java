@@ -21,6 +21,74 @@ final class I18n {
 
     I18n(Context context) {
         preferences = context.getSharedPreferences("settings", Context.MODE_PRIVATE);
+        put("cardDecorations", "QQ人装饰", "QQ人裝飾", "QQ人裝飾", "Character Stickers", "キャラクターステッカー");
+        put("cardDecoration", "装饰图", "裝飾圖", "裝飾圖", "Sticker", "ステッカー");
+        put("cardDecorationsHint", "最多放 3 张透明底人物图，可分别调整角度和大小。图片保存在本机，不参与在线交换；开启多设备同步后会随卡片同步。", "最多放 3 張透明底人物圖，可分別調整角度和大小。圖片儲存在本機，不參與線上交換；開啟多裝置同步後會隨卡片同步。", "最多放 3 張透明底人物圖，可分別調整角度和大小。圖片儲存在本機，不參與線上交換；開啟多裝置同步後會隨卡片同步。", "Add up to 3 transparent character images and adjust each one's angle and size. Images stay on this device and aren't shared through online exchange; they sync with the card when multi-device sync is on.", "背景透過のキャラクター画像を3枚まで追加し、それぞれ角度とサイズを調整できます。画像は端末内に保存され、オンライン交換には含まれません。マルチデバイス同期を有効にするとカードと一緒に同期されます。");
+        put("cardDecorationRotation", "旋转角度", "旋轉角度", "旋轉角度", "Rotation", "回転角度");
+        put("cardDecorationSize", "大小", "大小", "大小", "Size", "サイズ");
+        put("cardDecorationReset", "恢复角度与大小", "還原角度與大小", "還原角度與大小", "Reset Angle and Size", "角度とサイズをリセット");
+        put("cardDecorationImportFailed", "这张图片无法读取，请换一张试试。", "這張圖片無法讀取，請換一張試試。", "這張圖片無法讀取，請換一張試試。", "Could not read this image. Try another one.", "この画像を読み込めません。別の画像をお試しください。");
+        put("cardDecorationOnCard", "在卡面上调整", "在卡面上調整", "在卡面上調整", "Adjust on Card", "カード上で調整");
+        put("cardDecorationHomeHint", "点「在卡面上调整」后，直接在首页卡片上拖动 QQ 人。", "點「在卡面上調整」後，直接在首頁卡片上拖動 QQ 人。", "點「在卡面上調整」後，直接在首頁卡片上拖動 QQ 人。", "Tap Adjust on Card, then drag the character stickers directly on the home card.", "「カード上で調整」をタップし、ホーム画面のカード上でキャラクターを直接ドラッグします。");
+        put("cardDecorationEmptyHint", "还没有图片，点「选择图片」添加一张透明底人物图。", "還沒有圖片，點「選擇圖片」新增一張透明底人物圖。", "還沒有圖片，點「選擇圖片」新增一張透明底人物圖。", "No image yet. Tap Choose Image to add a transparent character image.", "まだ画像がありません。「画像を選択」から背景透過のキャラクター画像を追加してください。");
+        put("cardDecorationDragHint", "拖动摆放 · 双指缩放旋转", "拖動擺放 · 雙指縮放旋轉", "拖動擺放 · 雙指縮放旋轉", "Drag to place · Pinch to scale and rotate", "ドラッグで配置 · ピンチで拡大縮小・回転");
+        put("cardDecorationOverlap", "安全区内", "安全區內", "安全區內", "In safe zones", "セーフエリア内");
+        put("cardDecorationOverlapLimit", "上限 30%", "上限 30%", "上限 30%", "limit 30%", "上限 30%");
+        put("cardDecorationDropRejected", "超出安全区限制，已放回原位。", "超出安全區限制，已放回原位。", "超出安全區限制，已放回原位。", "Over the safe-zone limit. Moved back.", "セーフエリアの上限を超えたため、元の位置に戻しました。");
+        put("cardZoneHeader", "头图", "頭圖", "頭圖", "Header", "ヘッダー");
+        put("cardZoneQr", "二维码", "QR Code", "QR Code", "QR", "QRコード");
+        put("cardZonePlatform", "选择器", "選擇器", "選擇器", "Selector", "セレクター");
+        put("cardZoneTag", "Tag", "Tag", "Tag", "Tag", "Tag");
+
+        // 制作扩列图
+        put("shareCardEntry", "扩列图", "擴列圖", "擴列圖", "Share Card", "拡列カード");
+        put("shareCardGeneratorTitle", "扩列图生成器", "擴列圖產生器", "擴列圖產生器", "Share Card Generator", "拡列カード生成");
+        put("shareCardAspect", "画幅", "畫幅", "畫幅", "Aspect", "アスペクト比");
+        put("shareCardRichText", "文字样式", "文字樣式", "文字樣式", "Text Style", "文字スタイル");
+        put("shareCardName", "名字", "名字", "名字", "Name", "名前");
+        put("shareCardBio", "签名 / 简介", "簽名 / 簡介", "簽名 / 簡介", "Bio", "自己紹介");
+        put("shareCardQrPlatform", "二维码平台", "QR Code 平台", "QR Code 平台", "QR Platform", "QRプラットフォーム");
+        put("shareCardShowPlatformName", "显示平台名", "顯示平台名稱", "顯示平台名稱", "Show Platform Name", "プラットフォーム名を表示");
+        put("shareCardBackground", "背景", "背景", "背景", "Background", "背景");
+        put("shareCardBackgroundGradient", "渐变", "漸變", "漸變", "Gradient", "グラデーション");
+        put("shareCardBackgroundCard", "卡片背景", "卡片背景", "卡片背景", "Card Image", "カード背景");
+        put("shareCardBackgroundCustom", "自定义图", "自訂圖", "自訂圖", "Custom Image", "カスタム画像");
+        put("shareCardPickCustomBackground", "选择自定义图", "選擇自訂圖", "選擇自訂圖", "Choose Custom Image", "カスタム画像を選択");
+        put("shareCardCustomBackgroundEmpty", "尚未选择自定义图，点击下方按钮添加。", "尚未選擇自訂圖，點按下方按鈕新增。", "尚未選擇自訂圖，點按下方按鈕新增。", "No custom image yet. Add one below.", "カスタム画像が未選択です。下のボタンから追加してください。");
+        put("shareCardSurface", "卡面", "卡面", "卡面", "Card Surface", "カード面");
+        put("shareCardSurfaceWhite", "白色", "白色", "白色", "White", "白");
+        put("shareCardDisplay", "显示", "顯示", "顯示", "Display", "表示");
+        put("shareCardShowTags", "显示 Tag", "顯示 Tag", "顯示 Tag", "Show Tags", "タグを表示");
+        put("shareCardDecorationSlot", "QQ人 %d", "QQ人 %d", "QQ人 %d", "Sticker %d", "キャラクター %d");
+        put("shareCardDecorationVisible", "显示", "顯示", "顯示", "Visible", "表示");
+        put("shareCardDecorationsAllHidden", "QQ 人已全部隐藏：打开下方「显示」开关即可出现在扩列图中。", "QQ 人已全部隱藏：開啟下方「顯示」開關即可出現在擴列圖中。", "QQ 人已全部隱藏：開啟下方「顯示」開關即可出現在擴列圖中。", "All stickers are hidden. Turn on Visible below to include them in the share card.", "キャラクターはすべて非表示です。下の「表示」をオンにすると拡列カードに表示されます。");
+        put("shareCardNoPlatform", "还没有可用的二维码平台，请先在卡片编辑器中添加。", "還沒有可用的 QR Code 平台，請先在卡片編輯器中加入。", "還沒有可用的 QR Code 平台，請先在卡片編輯器中新增。", "No usable QR platform yet. Add one in the card editor first.", "利用できるQRプラットフォームがありません。先にカード編集で追加してください。");
+        put("shareCardSaveDisabled", "请先添加一个可用的二维码平台", "請先加入一個可用的 QR Code 平台", "請先新增一個可用的 QR Code 平台", "Add a usable QR platform first", "先に利用できるQRプラットフォームを追加してください");
+        put("shareCardPreviewLoading", "正在生成预览…", "正在產生預覽…", "正在產生預覽…", "Rendering preview…", "プレビュー生成中…");
+        put("shareCardPreviewFailed", "预览生成失败，请简化内容后重试", "預覽產生失敗，請簡化內容後重試", "預覽產生失敗，請簡化內容後重試", "Preview failed. Simplify the content and try again.", "プレビュー生成に失敗しました。内容を簡略化して再試行してください。");
+        put("shareCardSurfaceGlass", "玻璃卡面", "玻璃卡面", "玻璃卡面", "Glass Surface", "ガラス面");
+        put("shareCardGlassOpacity", "玻璃透明度", "玻璃透明度", "玻璃透明度", "Glass Opacity", "ガラスの透明度");
+        put("shareCardDecorationPortrait", "竖版显示", "直向顯示", "直向顯示", "Portrait", "縦向きに表示");
+        put("shareCardDecorationLandscape", "横版显示", "橫向顯示", "橫向顯示", "Landscape", "横向きに表示");
+        put("shareCardAdjust", "调整", "調整", "調整", "Adjust", "調整");
+        put("shareZoneAvatar", "头像", "頭像", "頭像", "Avatar", "アイコン");
+        put("shareZoneName", "名称", "名稱", "名稱", "Name", "名前");
+        put("shareZoneBio", "简介", "簡介", "簡介", "Bio", "紹介");
+        put("shareZoneTags", "Tag", "Tag", "Tag", "Tag", "タグ");
+        put("shareZoneQr", "二维码", "QR Code", "QR Code", "QR", "QRコード");
+        put("shareCardDecorationUnsafe", "您的QQ人摆放位置可能会导致部分内容不可读，建议您手动确认或者返回之前的位置", "您的QQ人擺放位置可能會導致部分內容不可讀，建議您手動確認或者返回之前的位置", "您的QQ人擺放位置可能會導致部分內容不可讀，建議您手動確認或者返回之前的位置", "Your sticker placement may make some content unreadable. Confirm manually or return to the previous position.", "QQ人の配置により一部の内容が読めなくなる可能性があります。手動で確認するか、元の位置に戻してください。");
+        put("shareCardReturnPrevPosition", "返回之前的位置", "返回之前的位置", "返回之前的位置", "Return to previous position", "元の位置に戻す");
+        put("shareCardBlockTitle", "你的QQ人摆放位置可能会导致内容被遮挡哦", "你的QQ人擺放位置可能會導致內容被遮擋哦", "你的QQ人擺放位置可能會導致內容被遮擋哦", "Your sticker placement may cover some content.", "QQ人の配置によりコンテンツが隠れる可能性があります。");
+        put("shareCardBlockRestore", "还是返回之前的位置吧", "還是返回之前的位置吧", "還是返回之前的位置吧", "Move it back", "元の位置に戻す");
+        put("shareCardBlockKeep", "我觉得没问题", "我覺得沒問題", "我覺得沒問題", "It's fine", "問題ありません");
+        put("richTextFontSize", "字号", "字號", "字號", "Size", "文字サイズ");
+        put("richTextFontSizeDecrease", "字号减小", "字號減小", "字號減小", "Decrease font size", "文字を小さく");
+        put("richTextFontSizeIncrease", "字号增大", "字號增大", "字號增大", "Increase font size", "文字を大きく");
+        put("richTextColor", "文字颜色", "文字顏色", "文字顏色", "Text Color", "文字色");
+        put("richTextColorDefault", "默认颜色", "預設顏色", "預設顏色", "Default Color", "既定の色");
+        put("richTextBold", "加粗", "加粗", "加粗", "Bold", "太字");
+        put("richTextItalic", "斜体", "斜體", "斜體", "Italic", "斜体");
+        put("richTextUnderline", "下划线", "底線", "底線", "Underline", "下線");
         put("appName", "喜劳转扩", "喜勞轉擴", "喜勞轉擴", "MeQR", "MeQR");
         put("add", "添加", "加入", "新增", "Add", "追加");
         put("cardCount", "%d 张卡片", "%d 張卡片", "%d 張卡片", "%d Cards", "カード %d 枚");
@@ -28,7 +96,6 @@ final class I18n {
         put("delete", "删除", "刪除", "刪除", "Delete", "削除");
         put("cancel", "取消", "取消", "取消", "Cancel", "キャンセル");
         put("discardDraft", "放弃未保存的修改？", "放棄未儲存的修改？", "放棄未儲存的修改？", "Discard unsaved changes?", "未保存の変更を破棄しますか？");
-        put("cardList", "卡片列表", "卡片列表", "卡片列表", "Card List", "カード一覧");
         put("qrReviewTitle", "打开二维码链接？", "開啟 QR Code 連結？", "開啟 QR Code 連結？", "Open QR Link?", "QRリンクを開きますか？");
         put("qrReviewWarning", "请核对下方完整内容和域名，确认来源可信后再打开。", "請核對下方完整內容及網域，確認來源可信後再開啟。", "請核對下方完整內容及網域，確認來源可信後再開啟。", "Check the full content and domain below. Open only if you trust the source.", "内容とドメインを確認し、信頼できる場合のみ開いてください。");
         put("qrFormatWarning", "内容与所选平台的常用链接格式不符。请核对，仍可保留原始内容。", "內容與所選平台的常用連結格式不符。請核對，仍可保留原始內容。", "內容與所選平台的常用連結格式不符。請核對，仍可保留原始內容。", "This does not match the platform's usual link format. Check it; original content can still be saved.", "選択したプラットフォームの一般的なリンク形式と異なります。元の内容は保存できます。");
@@ -41,8 +108,8 @@ final class I18n {
         put("tagReportOther", "其他问题", "其他問題", "其他問題", "Other Issue", "その他");
         put("tagReportDescription", "问题描述", "問題描述", "問題描述", "Description", "問題の詳細");
         put("tagReportContact", "联系方式（选填）", "聯絡方式（選填）", "聯絡方式（選填）", "Contact (Optional)", "連絡先（任意）");
-        put("tagReportIncludeSupportCode", "同时发送支持码", "同時傳送支持碼", "同時傳送支援碼", "Include support code", "サポートコードも送信");
-        put("tagReportIncludeSupportCodeHint", "选择“是”后会自动获取支持码并绑定本次工单；关闭后不会发送设备标识或支持码。", "選擇「是」後會自動取得支持碼並綁定本次工單；關閉後不會傳送裝置識別碼或支持碼。", "選擇「是」後會自動取得支援碼並綁定本次工單；關閉後不會傳送裝置識別碼或支援碼。", "When enabled, the app fetches a support code and binds this ticket. When disabled, no device ID or support code is sent.", "オンにするとサポートコードを取得してこのチケットに紐付けます。オフの場合、デバイスIDとコードは送信しません。");
+        put("tagReportIncludeSupportCode", "同时发送 MeQR通行码", "同時傳送 MeQR通行碼", "同時傳送 MeQR通行碼", "Include MeQR Pass Code", "MeQRパスコードも送信");
+        put("tagReportIncludeSupportCodeHint", "选择“是”后会自动获取 MeQR通行码并绑定本次工单；关闭后不会发送设备标识或 MeQR通行码。", "選擇「是」後會自動取得 MeQR通行碼並綁定本次工單；關閉後不會傳送裝置識別碼或 MeQR通行碼。", "選擇「是」後會自動取得 MeQR通行碼並綁定本次工單；關閉後不會傳送裝置識別碼或 MeQR通行碼。", "When enabled, the app fetches a MeQR Pass Code and binds this ticket. When disabled, no device ID or MeQR Pass Code is sent.", "オンにするとMeQRパスコードを取得してこのチケットに紐付けます。オフの場合、デバイスIDとコードは送信しません。");
         put("tagReportSubmit", "提交", "提交", "送出", "Submit", "送信");
         put("tagReportSent", "已提交", "已提交", "已送出", "Submitted", "送信済み");
         put("tagReportFailed", "未能确认提交结果，请重试。当前内容已保留。", "未能確認提交結果，請重試。目前內容已保留。", "未能確認送出結果，請重試。目前內容已保留。", "Could not confirm submission. Your text is retained; please retry.", "送信結果を確認できませんでした。入力内容は保持されています。再試行してください。");
@@ -82,8 +149,7 @@ final class I18n {
         put("viewBack", "查看介绍", "查看介紹", "查看介紹", "View Intro", "紹介を見る");
         put("viewFront", "返回正面", "返回正面", "返回正面", "View Front", "表面に戻る");
         put("bioEmpty", "还没有填写介绍", "尚未填寫介紹", "尚未填寫介紹", "No introduction yet", "紹介はまだありません");
-        put("viewFullBio", "点击查看完整介绍", "點擊查看完整介紹", "點擊查看完整介紹", "Tap to read the full introduction", "タップして紹介の全文を読む");
-        put("bioDisplayHint", "长介绍会缩小字号或显示省略号；点击卡片背面的介绍可查看全文。", "長介紹會縮小字號或顯示省略號；點擊卡片背面的介紹可查看全文。", "長介紹會縮小字號或顯示省略號；點擊卡片背面的介紹可查看全文。", "Long introductions use smaller text or an ellipsis. Tap the introduction on the back to read it in full.", "長い紹介は文字を縮小、または省略表示します。カード裏面の紹介をタップすると全文を読めます。");
+        put("bioDisplayHint", "长介绍会缩小字号或显示省略号。", "長介紹會縮小字號或顯示省略號。", "長介紹會縮小字號或顯示省略號。", "Long introductions use smaller text or an ellipsis.", "長い紹介は文字を縮小、または省略表示します。");
         put("qrContent", "二维码内容", "QR Code 內容", "QR Code 內容", "QR Content", "QRコード内容");
         put("platform", "平台", "平台", "平台", "Platform", "プラットフォーム");
         put("commonPlatforms", "常用软件", "常用軟件", "常用 App", "Common Apps", "よく使うアプリ");
@@ -102,6 +168,8 @@ final class I18n {
         put("cornerRadius", "圆角", "圓角", "圓角", "Corner Radius", "角丸");
         put("opacity", "卡片不透明度", "卡片不透明度", "卡片不透明度", "Card Opacity", "カードの不透明度");
         put("glassEffect", "毛玻璃背景", "毛玻璃背景", "毛玻璃背景", "Frosted Glass", "すりガラス背景");
+        put("glassStrength", "磨砂强度", "磨砂強度", "磨砂強度", "Frosting Strength", "すりガラスの強さ");
+        put("tagWhiteBackground", "白底", "白底", "白底", "White", "白背景");
         put("glassEffectHint", "用背景图/头图模糊作为卡片底，仅通行证模板可用。", "用背景圖/頭圖模糊作為卡片底，僅通行證模板可用。", "用背景圖/頭圖模糊作為卡片底，僅通行證模板可用。", "Blur the banner/background image behind the card. Rhodes Pass only.", "バナー/背景画像をぼかしてカードの背景にします。ロドス通行証のみ。");
         put("preview", "预览", "預覽", "預覽", "Preview", "プレビュー");
         put("template", "卡片模板", "卡片模板", "卡片模板", "Card Template", "カードテンプレート");
@@ -258,9 +326,17 @@ final class I18n {
         put("deleteEncounter", "删除这条记录", "刪除這條記錄", "刪除這條記錄", "Delete Record", "この記録を削除");
         put("deleteEncounterConfirm", "确定删除这条认识记录？删除后无法恢复。", "確定刪除這條認識記錄？刪除後無法復原。", "確定刪除這條認識記錄？刪除後無法復原。", "Delete this encounter? This cannot be undone.", "この出会いの記録を削除しますか？元に戻せません。");
         put("tagColors", "标签配色", "標籤配色", "標籤配色", "Tag Colors", "タグの色");
-        put("tagPairHint", "将两个世界计划角色标签拖到一起，即可组成 CP/CB 标签；拖动的角色在左。", "將兩個世界計畫角色標籤拖到一起，即可組成 CP/CB 標籤；拖動的角色在左。", "將兩個世界計畫角色標籤拖到一起，即可組成 CP/CB 標籤；拖動的角色在左。", "Drag one Project Sekai character tag onto another to create a CP/CB tag. The dragged character goes on the left.", "プロセカのキャラクタータグを別のキャラクタータグに重ねると、CP/CB タグになります。ドラッグしたキャラクターが左側になります。");
+        put("tagDreamQuestion", "请问您和角色的关系是？", "請問您和角色的關係是？", "請問您和角色的關係是？", "What is your relationship with this character?", "キャラクターとの関係は？");
+        put("tagDreamRomance", "爱情向", "愛情向", "愛情向", "Romantic", "恋愛");
+        put("tagDreamPlatonic", "友情·亲情向", "友情・親情向", "友情・親情向", "Friendship or family", "友情・家族愛");
+        put("tagDreamHint", "将自定义 CN Tag 拖到库内角色 Tag 的中央，即可组成梦向 Tag。", "將自訂 CN Tag 拖到庫內角色 Tag 的中央，即可組成夢向 Tag。", "將自訂 CN Tag 拖到庫內角色 Tag 的中央，即可組成夢向 Tag。", "Drop your custom CN tag onto the center of a library character tag to create a yume tag.", "自作のCNタグをライブラリのキャラクタータグの中央に重ねると、夢タグを作れます。");
+        put("tagPairHint", "把可组合的角色 Tag 拖到另一个的中间可组成 CP / CB，拖动的角色在左。拖到边缘可调整顺序。", "把可組合的角色 Tag 拖到另一個的中央可組成 CP / CB，拖曳的角色在左。拖到邊緣可調整順序。", "把可組合的角色 Tag 拖到另一個的中央可組成 CP / CB，拖曳的角色在左。拖到邊緣可調整順序。", "Drop an eligible character tag onto the center of another to create a CP / CB tag. The dragged character goes on the left. Drop near an edge to reorder.", "組み合わせ可能なキャラクタータグを別のタグの中央に重ねると、CP / CB タグを作れます。ドラッグしたキャラが左側になります。端に重ねると並べ替えられます。");
         put("tagPairTitle", "这是 CP 还是 CB？", "這是 CP 還是 CB？", "這是 CP 還是 CB？", "CP or CB?", "CP と CB、どちらにしますか？");
         put("tagPairSwap", "交换左右位", "交換左右位", "交換左右位", "Swap sides", "左右を入れ替える");
+        put("tagPairSplit", "拆分 Tag", "拆分 Tag", "拆分 Tag", "Split Tag", "タグを分ける");
+        put("tagDreamCNColor", "CN 颜色", "CN 顏色", "CN 顏色", "CN Color", "CN の色");
+        put("tagDreamAddCharacter", "添加独立角色 Tag", "新增獨立角色 Tag", "新增獨立角色 Tag", "Add Separate Character Tag", "キャラクタータグを単独で追加");
+        put("tagSensitiveInput", "这个 Tag 含有不允许的内容，请修改后重试。", "這個 Tag 含有不允許的內容，請修改後重試。", "這個 Tag 含有不允許的內容，請修改後重試。", "This tag contains disallowed content. Edit it and try again.", "このタグには使用できない表現が含まれています。入力し直してください。");
         put("tagPairConflict", "已有同名组合标签，请先移除或调整。", "已有同名組合標籤，請先移除或調整。", "已有同名組合標籤，請先移除或調整。", "A tag with this name or pairing already exists.", "同名または同じ組み合わせのタグがすでにあります。");
         put("tagColorsHint", "输入标签后，可在这里为每个标签单独配色", "輸入標籤後，可在這裡為每個標籤單獨配色", "輸入標籤後，可在這裡為每個標籤單獨配色", "Add tags above, then customize each tag color here", "タグを追加すると、ここで個別の色を設定できます");
         put("tagLibrary", "从 Tag 库添加", "從 Tag 庫加入", "從 Tag 庫新增", "Add from Tag Library", "Tagライブラリから追加");
@@ -306,7 +382,7 @@ final class I18n {
 
         // 同步 / 法律
         put("syncTitle", "多设备同步", "多設備同步", "多裝置同步", "Multi-Device Sync", "複数端末同期");
-        put("syncSettingsSubtitle", "同步卡片、头像、背景和头图", "同步卡片、頭像、背景和頭圖", "同步卡片、頭像、背景和頭圖", "Sync cards, avatar, background, and banner", "カード、アイコン、背景、ヘッダーを同期");
+        put("syncSettingsSubtitle", "同步卡片、头像、背景、头图和QQ人", "同步卡片、頭像、背景、頭圖和QQ人", "同步卡片、頭像、背景、頭圖和QQ人", "Sync cards, avatar, background, banner, and stickers", "カード、アイコン、背景、ヘッダー、QQスタンプを同期");
         put("syncPrivacyTitle", "同步功能隐私说明", "同步功能私隱說明", "同步功能隱私權說明", "Sync Privacy Notice", "同期のプライバシーについて");
         put("syncPrivacyBody", "开启同步后，你选择的卡片文字、二维码内容、Tag、外观设置及头像/背景/头图会通过 HTTPS 上传并保存在同步服务器。当前未启用端到端加密，请只上传愿意存入服务器的资料。", "開啟同步後，你選擇的卡片文字、QR Code 內容、Tag、外觀設定及頭像/背景/頭圖會透過 HTTPS 上傳並儲存在同步伺服器。目前未啟用端到端加密，請只上傳願意存入伺服器的資料。", "開啟同步後，你選擇的卡片文字、QR Code 內容、Tag、外觀設定及頭像/背景/頭圖會透過 HTTPS 上傳並儲存在同步伺服器。目前未啟用端到端加密，請只上傳願意存入伺服器的資料。", "Once sync is enabled, your chosen card text, QR content, tags, appearance settings, and avatar/background/banner are uploaded over HTTPS and stored on the sync server. End-to-end encryption is not currently enabled; only upload content you are comfortable storing on the server.", "同期を有効にすると、選択したカードの文字、QRコード、タグ、外観設定、アイコン/背景/ヘッダーがHTTPSでアップロードされ、同期サーバーに保存されます。現在エンドツーエンド暗号化は無効です。サーバーに保存してもよい内容だけをアップロードしてください。");
         put("syncPrivacyAgree", "我已阅读并继续", "我已閱讀並繼續", "我已閱讀並繼續", "I've read and continue", "確認して続行");
@@ -314,7 +390,7 @@ final class I18n {
         put("legalImportantUpdate", "重要更新", "重要更新", "重要更新", "Important Update", "重要なお知らせ");
         put("legalReadAndAgree", "我已阅读并同意", "我已閱讀並同意", "我已閱讀並同意", "I have read and agree", "内容を確認し、同意します");
         put("legalUpdateBody", "我们已经在近期更新了「隐私政策」和「用户使用守则」。请阅读更新内容。多设备同步会在你主动开启后，将所选卡片资料和图片上传到同步服务器。", "我們已經在近期更新了「私隱政策」和「用戶使用守則」。請閱讀更新內容。多設備同步會在你主動開啟後，將所選卡片資料和圖片上傳到同步伺服器。", "我們已經在近期更新了「隱私權政策」和「使用者守則」。請閱讀更新內容。多裝置同步會在你主動開啟後，將所選卡片資料和圖片上傳到同步伺服器。", "We recently updated the Privacy Policy and Terms of Use. Please review them. Multi-device sync uploads your selected card data and images to the sync server only after you enable it.", "「プライバシーポリシー」と「利用規約」を更新しました。内容をご確認ください。複数端末同期は有効にした場合のみ、選択したカードのデータと画像を同期サーバーにアップロードします。");
-        put("syncIntro1", "同步所选卡片的二维码、Tag、头像、背景和头图。修改后请在本机点“立即同步”，再到另一台手机点一次。", "同步所選卡片的 QR Code、Tag、頭像、背景和頭圖。修改後請在本機點「立即同步」，再到另一台手機點一次。", "同步所選卡片的 QR Code、Tag、頭像、背景和頭圖。修改後請在本機點「立即同步」，再到另一台手機點一次。", "Sync the selected card's QR codes, tags, avatar, background, and banner. After editing, tap “Sync Now” here, then tap it again on the other phone.", "選択したカードのQRコード、タグ、アイコン、背景、ヘッダーを同期します。編集後はこの端末で「今すぐ同期」をタップし、もう一方の端末でもう一度タップしてください。");
+        put("syncIntro1", "同步所选卡片的二维码、Tag、头像、背景、头图和QQ人装饰。修改后请在本机点“立即同步”，再到另一台手机点一次。", "同步所選卡片的 QR Code、Tag、頭像、背景、頭圖和QQ人裝飾。修改後請在本機點「立即同步」，再到另一台手機點一次。", "同步所選卡片的 QR Code、Tag、頭像、背景、頭圖和QQ人裝飾。修改後請在本機點「立即同步」，再到另一台手機點一次。", "Sync the selected card's QR codes, tags, avatar, background, banner, and QQ stickers. After editing, tap “Sync Now” here, then tap it again on the other phone.", "選択したカードのQRコード、タグ、アイコン、背景、ヘッダー、QQ人デコレーションを同期します。編集後はこの端末で「今すぐ同期」をタップし、もう一方の端末でもう一度タップしてください。");
         put("syncIntro2", "开启后，卡片和图片会存储在 MeQR 服务器。绑定码与公开交换码分开，加入需主设备确认。每张卡片最多五台设备。", "開啟後，卡片和圖片會儲存在 MeQR 伺服器。綁定碼與公開交換碼分開，加入需主設備確認。每張卡片最多五台設備。", "開啟後，卡片和圖片會儲存在 MeQR 伺服器。綁定碼與公開交換碼分開，加入需主裝置確認。每張卡片最多五台裝置。", "Once enabled, cards and images are stored on the MeQR server. Binding codes are separate from public exchange codes; joining requires the owner device's approval. Each card supports up to five devices.", "有効にすると、カードと画像がMeQRサーバーに保存されます。バインドコードは公開交換コードとは別で、参加には所有者端末の承認が必要です。1枚のカードにつき最大5台までです。");
         put("syncIntro3", "同步传输使用 HTTPS，但不是端到端加密；服务器会保存可读取的资料。请只上传你愿意存入云端的内容。", "同步傳輸使用 HTTPS，但不是端到端加密；伺服器會保存可讀取的資料。請只上傳你願意存入雲端的內容。", "同步傳輸使用 HTTPS，但不是端對端加密；伺服器會保存可讀取的資料。請只上傳你願意存入雲端的內容。", "Sync transfers use HTTPS but are not end-to-end encrypted; the server stores readable data. Only upload content you are comfortable storing in the cloud.", "同期はHTTPSを使用しますがエンドツーエンド暗号化ではありません。サーバーは読み取り可能なデータを保存します。クラウドに保存してもよい内容だけをアップロードしてください。");
         put("syncSyncing", "正在同步…", "正在同步…", "正在同步…", "Syncing…", "同期中…");
@@ -335,6 +411,7 @@ final class I18n {
         put("syncDisconnectTitle", "停止同步？", "停止同步？", "停止同步？", "Stop Sync?", "同期を停止しますか？");
         put("syncDisconnectMessage", "本机卡片会保留。删除云端资料后所有设备停止同步，其他手机已经下载的副本仍会保留。", "本機卡片會保留。刪除雲端資料後所有設備停止同步，其他手機已經下載的副本仍會保留。", "本機卡片會保留。刪除雲端資料後所有裝置停止同步，其他手機已經下載的副本仍會保留。", "Cards on this device are kept. Deleting cloud data stops sync for all devices; copies already downloaded on other phones remain.", "この端末のカードは保持されます。クラウドデータを削除すると全端末の同期が停止します。他の端末にダウンロード済みのコピーは残ります。");
         put("syncStopped", "已停止同步，本机卡片已保留", "已停止同步，本機卡片已保留", "已停止同步，本機卡片已保留", "Sync stopped. Cards on this device are kept.", "同期を停止しました。この端末のカードは保持されています。");
+        put("syncStoppedLocal", "已清除本机同步凭证，云端与其他设备未受影响", "已清除本機同步憑證，雲端與其他設備未受影響", "已清除本機同步憑證，雲端與其他裝置未受影響", "Local sync credential cleared. Cloud data and other devices are unaffected.", "この端末の同期資格情報を消去しました。クラウドと他の端末には影響しません。");
         put("syncClearCredential", "清除本机同步凭证", "清除本機同步憑證", "清除本機同步憑證", "Clear Local Sync Credential", "この端末の同期資格情報を消去");
         put("syncClearTitle", "清除本机凭证？", "清除本機憑證？", "清除本機憑證？", "Clear Local Credential?", "この端末の資格情報を消去しますか？");
         put("syncClearMessage", "此操作不删除云端资料，不撤销其他设备。请优先使用上方的停止同步。", "此操作不刪除雲端資料，不撤銷其他設備。請優先使用上方的停止同步。", "此操作不刪除雲端資料，不撤銷其他裝置。請優先使用上方的停止同步。", "This does not delete cloud data or revoke other devices. Prefer “Stop Sync” above.", "この操作はクラウドデータを削除せず、他の端末も取り消しません。上記の「同期を停止」を優先してください。");
@@ -378,23 +455,68 @@ final class I18n {
         put("syncErrAuthorization", "同步授权已失效，请重新绑定设备", "同步授權已失效，請重新綁定裝置", "同步授權已失效，請重新綁定裝置", "Sync authorization has expired. Bind this device again.", "同期の認証が無効です。この端末をもう一度バインドしてください。");
         put("syncErrNotFound", "同步资料不存在，请重新绑定", "同步資料不存在，請重新綁定", "同步資料不存在，請重新綁定", "The synced data was not found. Bind this device again.", "同期データが見つかりません。もう一度バインドしてください。");
         put("syncErrImageIdInvalid", "图片编号无效", "圖片編號無效", "圖片編號無效", "Invalid image ID.", "画像IDが無効です。");
+        put("syncErrTooFrequent", "请求太频繁，请稍后重试", "請求過於頻繁，請稍後重試", "請求過於頻繁，請稍後重試", "Too many requests. Try again later.", "リクエストが多すぎます。しばらくしてから再試行してください。");
+
+        // 引继码（1.10.0）
+        put("recoveryTitle", "引继码", "引繼碼", "引繼碼", "Recovery Code", "引継ぎコード");
+        put("recoveryBrand", "喜劳转扩 MeQR", "喜勞轉擴 MeQR", "喜勞轉擴 MeQR", "MeQR", "MeQR");
+        put("recoveryKicker", "RECOVERY CODE · 引继码", "RECOVERY CODE · 引繼碼", "RECOVERY CODE · 引繼碼", "RECOVERY CODE · ONE-TIME", "RECOVERY CODE · 引継ぎコード");
+        put("recoveryIntroTitle", "换手机、丢了手机，\n用引继码找回卡片。", "換手機、丟了手機，\n用引繼碼找回卡片。", "換手機、丟了手機，\n用引繼碼找回卡片。", "New phone, lost phone.\nBring your cards back with a recovery code.", "機種変更でも、紛失しても。\n引継ぎコードでカードを復元。");
+        put("recoveryIntroBody", "每张卡片同一时间只有一个引继码：长期有效，但只能用一次。使用后会自动生成新码，其他绑定设备会下线，卡片仍保留在各自本机。", "每張卡片同一時間只有一個引繼碼：長期有效，但只能用一次。使用後會自動產生新碼，其他綁定裝置會下線，卡片仍保留在各自本機。", "每張卡片同一時間只有一個引繼碼：長期有效，但只能用一次。使用後會自動產生新碼，其他綁定裝置會下線，卡片仍保留在各自本機。", "Each card has one recovery code at a time. It never expires, but it works only once. Using it issues a new code, signs out other bound devices, and keeps each card on its own device.", "カードごとに引継ぎコードは常に1つ。有効期限はありませんが、使えるのは一度だけです。使用すると新しいコードが発行され、他の連携端末はサインアウトされます。カードは各端末に残ります。");
+        put("recoveryBackupHint", "这张卡片还没有开启同步。生成时会先把卡片备份到云端。", "這張卡片還沒有開啟同步。產生時會先把卡片備份到雲端。", "這張卡片還沒有開啟同步。產生時會先把卡片備份到雲端。", "Sync is off for this card. Generating a code first backs the card up to the cloud.", "このカードは同期がオフです。生成時にまずカードをクラウドへバックアップします。");
+        put("recoveryGenerate", "生成引继码", "產生引繼碼", "產生引繼碼", "Generate Recovery Code", "引継ぎコードを生成");
+        put("recoveryGenerateWithBackup", "生成引继码（先备份到云端）", "產生引繼碼（先備份到雲端）", "產生引繼碼（先備份到雲端）", "Generate Recovery Code (Back Up First)", "引継ぎコードを生成（先にクラウドへバックアップ）");
+        put("recoveryRegenerate", "重新生成", "重新產生", "重新產生", "Regenerate", "再生成");
+        put("recoveryRegenerateTitle", "重新生成引继码？", "重新產生引繼碼？", "重新產生引繼碼？", "Regenerate Recovery Code?", "引継ぎコードを再生成しますか？");
+        put("recoveryRegenerateBody", "旧引继码会立即失效，正在使用旧码恢复的人也会失败。", "舊引繼碼會立即失效，正在使用舊碼復原的人也無法完成。", "舊引繼碼會立即失效，正在使用舊碼還原的人也無法完成。", "The old recovery code stops working immediately, including for anyone currently recovering with it.", "古い引継ぎコードは直ちに無効になり、そのコードで復元中の人も失敗します。");
+        put("recoveryIssuedAt", "已生成于 %s", "已產生於 %s", "已產生於 %s", "Generated %s", "%s に生成");
+        put("recoveryNeverIssued", "还没有生成引继码", "還沒有產生引繼碼", "還沒有產生引繼碼", "No recovery code yet", "引継ぎコードはまだありません");
+        put("recoveryStatusLoading", "正在读取引继码状态…", "正在讀取引繼碼狀態…", "正在讀取引繼碼狀態…", "Checking recovery code status…", "引継ぎコードの状態を確認中…");
+        put("recoveryStatusFailed", "暂时无法读取引继码状态", "暫時無法讀取引繼碼狀態", "暫時無法讀取引繼碼狀態", "Couldn't check recovery code status.", "引継ぎコードの状態を確認できませんでした。");
+        put("recoveryManage", "管理引继码", "管理引繼碼", "管理引繼碼", "Manage Recovery Code", "引継ぎコードを管理");
+        put("recoveryCurrentCard", "当前卡片：%s", "目前卡片：%s", "目前卡片：%s", "Current card: %s", "現在のカード：%s");
+        put("recoveryCodeTitle", "你的引继码", "你的引繼碼", "你的引繼碼", "Your Recovery Code", "引継ぎコード");
+        put("recoveryCodeHint", "这个码只显示这一次，请立即抄下或复制保存。", "這個碼只顯示這一次，請立即抄下或複製儲存。", "這個碼只顯示這一次，請立即抄下或複製儲存。", "This code is shown only once. Write it down or copy it now.", "このコードは一度しか表示されません。今すぐ控えるかコピーしてください。");
+        put("recoveryCodeWarning", "一次性、长期有效。使用一次后立即失效，并自动生成新码；届时其他绑定设备会下线，卡片仍保留在各自本机。", "一次性、長期有效。使用一次後立即失效，並自動產生新碼；屆時其他綁定裝置會下線，卡片仍保留在各自本機。", "一次性、長期有效。使用一次後立即失效，並自動產生新碼；屆時其他綁定裝置會下線，卡片仍保留在各自本機。", "One-time use, no expiry. After one use it stops working and a new code is issued; other bound devices are signed out, and cards stay on each device.", "一度だけ・有効期限なし。一度使うと無効になり、新しいコードが自動発行されます。その時点で他の連携端末はサインアウトされますが、カードは各端末に残ります。");
+        put("recoveryCopy", "复制引继码", "複製引繼碼", "複製引繼碼", "Copy Recovery Code", "引継ぎコードをコピー");
+        put("recoveryCopied", "引继码已复制", "引繼碼已複製", "引繼碼已複製", "Recovery code copied", "引継ぎコードをコピーしました");
+        put("recoveryCopyLabel", "MeQR 引继码", "MeQR 引繼碼", "MeQR 引繼碼", "MeQR Recovery Code", "MeQR 引継ぎコード");
+        put("recoveryRecoverEntry", "使用引继码恢复", "使用引繼碼復原", "使用引繼碼還原", "Restore with Recovery Code", "引継ぎコードで復元");
+        put("recoveryRecoverTitle", "输入引继码", "輸入引繼碼", "輸入引繼碼", "Enter Recovery Code", "引継ぎコードを入力");
+        put("recoveryRecoverBody", "在新手机或空状态页输入 20 位引继码，找回全部卡片和图片。", "在新手機或空白狀態頁輸入 20 位引繼碼，找回全部卡片和圖片。", "在新手機或空白狀態頁輸入 20 位引繼碼，找回全部卡片和圖片。", "On a new phone, enter the 20-character recovery code to restore all cards and images.", "新しい端末で20桁の引継ぎコードを入力すると、すべてのカードと画像を復元できます。");
+        put("recoveryRecoverAction", "恢复卡片", "復原卡片", "還原卡片", "Restore Cards", "カードを復元");
+        put("recoveryRecoverHint", "提交后，其他绑定设备会下线；卡片会保留在各自本机。", "提交後，其他綁定裝置會下線；卡片會保留在各自本機。", "提交後，其他綁定裝置會下線；卡片會保留在各自本機。", "After restoring, other bound devices are signed out; cards stay on each device.", "復元すると、他の連携端末はサインアウトされます。カードは各端末に残ります。");
+        put("recoveryErrInvalid", "请输入 20 位引继码（每 4 位一组）", "請輸入 20 位引繼碼（每 4 位一組）", "請輸入 20 位引繼碼（每 4 位一組）", "Enter a 20-character recovery code (4 per group).", "20桁の引継ぎコードを入力してください（4桁ごと）。");
+        put("recoveryErrNotFound", "引继码不存在或已被使用", "引繼碼不存在或已被使用", "引繼碼不存在或已被使用", "That recovery code doesn't exist or was already used.", "引継ぎコードが存在しないか、すでに使用されています。");
+        put("recoveryErrTooFrequent", "引继码生成过于频繁，请稍后再试", "引繼碼產生過於頻繁，請稍後再試", "引繼碼產生過於頻繁，請稍後再試", "Too many recovery codes generated. Try again later.", "引継ぎコードの生成が多すぎます。しばらくしてから再試行してください。");
+        put("recoveryNewCodeTitle", "恢复成功，请立即保存这个新码", "復原成功，請立即儲存這個新碼", "還原成功，請立即儲存這個新碼", "Restored. Save Your New Code Now", "復元しました。新しいコードを今すぐ保存してください");
+        put("recoveryNewCodeBody", "旧码已失效。这个新码只显示这一次，请立即抄下或复制保存。", "舊碼已失效。這個新碼只顯示這一次，請立即抄下或複製儲存。", "舊碼已失效。這個新碼只顯示這一次，請立即抄下或複製儲存。", "The old code no longer works. This new code is shown only once; write it down or copy it now.", "古いコードは無効になりました。新しいコードは一度しか表示されません。今すぐ控えるかコピーしてください。");
+        put("recoveryRestoring", "正在恢复卡片…", "正在復原卡片…", "正在還原卡片…", "Restoring cards…", "カードを復元中…");
+        put("recoveryGenerating", "正在生成引继码…", "正在產生引繼碼…", "正在產生引繼碼…", "Generating recovery code…", "引継ぎコードを生成中…");
+        put("recoveryBackingUp", "正在备份到云端并生成引继码…", "正在備份到雲端並產生引繼碼…", "正在備份到雲端並產生引繼碼…", "Backing up to the cloud and generating a recovery code…", "クラウドへバックアップして引継ぎコードを生成中…");
+        put("recoveryOwnerOnly", "只有主设备可以生成引继码。", "只有主裝置可以產生引繼碼。", "只有主裝置可以產生引繼碼。", "Only the owner device can generate a recovery code.", "引継ぎコードを生成できるのは所有者端末のみです。");
+        put("recoveryNoCard", "本机还没有卡片，暂时不能生成引继码。", "本機還沒有卡片，暫時不能產生引繼碼。", "本機還沒有卡片，暫時不能產生引繼碼。", "No card on this device yet, so a recovery code can't be generated.", "この端末にカードがないため、引継ぎコードを生成できません。");
+        put("recoveryRevokedBanner", "本机已被引继下线，多设备同步已断开。卡片保留在本机。", "本機已被引繼下線，多裝置同步已中斷。卡片保留在本機。", "本機已被引繼下線，多裝置同步已中斷。卡片保留在本機。", "This device was signed out by a recovery code. Multi-device sync is disconnected; cards remain on this device.", "この端末は引継ぎによりサインアウトされました。複数端末同期は切断されています。カードはこの端末に残っています。");
+        put("recoveryRebind", "重新绑定", "重新綁定", "重新綁定", "Reconnect", "再連携");
+        put("recoveryBannerClose", "关闭", "關閉", "關閉", "Dismiss", "閉じる");
+        put("setupSync", "使用同步码，从另一台手机快速开始", "使用同步碼，從另一台手機快速開始", "使用同步碼，從另一台手機快速開始", "Use a sync code to start from another phone", "同期コードを使って別の端末から始める");
 
         // 公告
         put("announcementLoadFailed", "公告加载失败", "公告載入失敗", "公告載入失敗", "Couldn't Load Announcement", "お知らせを読み込めませんでした");
         put("announcementLoadFailedHint", "请检查网络连接后重试。", "請檢查網絡連線後重試。", "請檢查網路連線後重試。", "Check your connection and try again.", "接続を確認してもう一度お試しください。");
         put("retry", "重试", "重試", "重試", "Retry", "再試行");
 
-        // 我的工单 / 支持码
+        // 我的工单 / MeQR通行码
         put("myTickets", "我的工单", "我的工單", "我的工單", "My Tickets", "マイチケット");
         put("myTicketsSubtitle", "查看提交进度与开发团队回复", "查看提交進度與開發團隊回覆", "查看提交進度與開發團隊回覆", "Track submissions and developer replies", "送信した報告の進捗と開発チームの返信");
-        put("supportCode", "支持码", "支持碼", "支持碼", "Support Code", "サポートコード");
-        put("supportCodeIs", "支持码：%s", "支持碼：%s", "支持碼：%s", "Support code: %s", "サポートコード：%s");
-        put("supportCodeAssigned", "您的支持码：%s\n此码已绑定该工单；你的新支持码已自动更新，可在「我的工单」查看。", "您的支持碼：%s\n此碼已綁定該工單；你的新支持碼已自動更新，可在「我的工單」查看。", "您的支持碼：%s\n此碼已綁定該工單；你的新支援碼已自動更新，可在「我的工單」查看。", "Your support code: %s\nThis code is now bound to the ticket. A new code was issued automatically — see My Tickets.", "サポートコード：%s\nこのコードはこのチケットに紐付け済みです。新しいコードが自動発行されました。「マイチケット」で確認できます。");
-        put("ticketAnonymousHint", "本次提交未绑定支持码，无法在 App 内查询进展或补充资料；可凭工单编号到网页 report.meqrcode.cn/track 查询。", "本次提交未綁定支持碼，無法在 App 內查詢進展或補充資料；可憑工單編號到網頁 report.meqrcode.cn/track 查詢。", "本次提交未綁定支援碼，無法在 App 內查詢進展或補充資訊；可憑工單編號到網頁 report.meqrcode.cn/track 查詢。", "This submission has no support code, so it can't be tracked or updated in the app. Use the ticket number at report.meqrcode.cn/track instead.", "今回の送信はサポートコードに紐付いていないため、App内での進捗確認・追加送信はできません。チケット番号で report.meqrcode.cn/track から確認してください。");
+        put("supportCode", "MeQR通行码", "MeQR通行碼", "MeQR通行碼", "MeQR Pass Code", "MeQRパスコード");
+        put("supportCodeIs", "MeQR通行码：%s", "MeQR通行碼：%s", "MeQR通行碼：%s", "MeQR Pass Code: %s", "MeQRパスコード：%s");
+        put("supportCodeAssigned", "您的 MeQR通行码：%s\n此码已绑定该工单；你的新 MeQR通行码已自动更新，可在「我的工单」查看。", "您的 MeQR通行碼：%s\n此碼已綁定該工單；你的新 MeQR通行碼已自動更新，可在「我的工單」查看。", "您的 MeQR通行碼：%s\n此碼已綁定該工單；你的新 MeQR通行碼已自動更新，可在「我的工單」查看。", "Your MeQR Pass Code: %s\nThis code is now bound to the ticket. A new code was issued automatically — see My Tickets.", "MeQRパスコード：%s\nこのコードはこのチケットに紐付け済みです。新しいコードが自動発行されました。「マイチケット」で確認できます。");
+        put("ticketAnonymousHint", "本次提交未绑定 MeQR通行码，无法在 App 内查询进展或补充资料；可凭工单编号到网页 report.meqrcode.cn/track 查询。", "本次提交未綁定 MeQR通行碼，無法在 App 內查詢進展或補充資料；可憑工單編號到網頁 report.meqrcode.cn/track 查詢。", "本次提交未綁定 MeQR通行碼，無法在 App 內查詢進展或補充資訊；可憑工單編號到網頁 report.meqrcode.cn/track 查詢。", "This submission has no MeQR Pass Code, so it can't be tracked or updated in the app. Use the ticket number at report.meqrcode.cn/track instead.", "今回の送信はMeQRパスコードに紐付いていないため、App内での進捗確認・追加送信はできません。チケット番号で report.meqrcode.cn/track から確認してください。");
         put("ticketAttachmentTooLarge", "照片或视频超过 50 MB 上限，未上传", "照片或影片超過 50 MB 上限，未上傳", "照片或影片超過 50 MB 上限，未上傳", "Photos and videos are limited to 50 MB; nothing was uploaded.", "写真・動画は50MBまでです。アップロードされていません。");
         put("copy", "复制", "複製", "複製", "Copy", "コピー");
         put("copied", "已复制", "已複製", "已複製", "Copied", "コピーしました");
-        put("ticketBlankCode", "本机支持码", "本機支持碼", "本機支持碼", "Your Support Code", "この端末のサポートコード");
+        put("ticketBlankCode", "本机 MeQR通行码", "本機 MeQR通行碼", "本機 MeQR通行碼", "Your MeQR Pass Code", "この端末のMeQRパスコード");
         put("ticketBlankCodeHint", "在官网查询页输入此码可查工单；提交工单时会自动绑定。", "在官網查詢頁輸入此碼可查工單；提交工單時會自動綁定。", "在官網查詢頁輸入此碼可查工單；提交工單時會自動綁定。", "Enter this code on the website's status page. It's bound automatically when you submit a ticket.", "公式サイトの照会ページで入力できます。報告を送信すると自動で紐付けされます。");
         put("ticketsLoading", "载入中…", "載入中…", "載入中…", "Loading…", "読み込み中…");
         put("ticketsEmpty", "这台设备还没有工单", "這台裝置還沒有工單", "這台裝置還沒有工單", "No tickets from this device yet", "この端末からのチケットはまだありません");
@@ -420,6 +542,23 @@ final class I18n {
         put("ticketUpdatedAt", "更新时间：%s", "更新時間：%s", "更新時間：%s", "Updated: %s", "更新日時：%s");
         put("ticketNeedsInfoBanner", "%d 个工单需要你补充信息，点击查看", "%d 個工單需要你補充資料，點按查看", "%d 個工單需要你補充資訊，點按查看", "%d ticket(s) need more info — tap to view", "%d 件のチケットが追加情報を求めています。タップして確認");
         put("ticketUpdatedBanner", "%d 个工单状态已更新，点击查看", "%d 個工單狀態已更新，點按查看", "%d 個工單狀態已更新，點按查看", "%d ticket(s) updated — tap to view", "%d 件のチケットが更新されました。タップして確認");
+        put("ticketSubmit", "提交工单", "提交工單", "提交工單", "Submit Ticket", "チケットを送信");
+        put("ticketFormTitle", "标题（必填）", "標題（必填）", "標題（必填）", "Title (Required)", "タイトル（必須）");
+        put("ticketFormDescription", "问题描述（必填）", "問題描述（必填）", "問題描述（必填）", "Description (Required)", "問題の詳細（必須）");
+        put("ticketFormContact", "联系方式（选填）", "聯絡方式（選填）", "聯絡方式（選填）", "Contact (Optional)", "連絡先（任意）");
+        put("ticketFormEvidence", "图片证据（选填）", "圖片證據（選填）", "圖片證據（選填）", "Image Evidence (Optional)", "画像証拠（任意）");
+        put("ticketFormAddEvidence", "添加图片或视频", "加入圖片或影片", "加入圖片或影片", "Add Photo or Video", "写真または動画を追加");
+        put("ticketFormLogHint", "提交时将自动附带最近的使用日志，用于问题排查", "提交時將自動附帶最近的使用日誌，用於問題排查", "提交時將自動附帶最近的使用日誌，用於問題排查", "Recent usage logs are attached automatically when you submit, to help troubleshoot.", "送信時に直近の使用ログが自動で添付され、問題の調査に使われます。");
+        put("ticketAttachLog", "附带使用日志", "附帶使用日誌", "附帶使用日誌", "Attach usage log", "利用ログを添付");
+        put("ticketAttachCode", "附带 MeQR通行码", "附帶 MeQR通行碼", "附帶 MeQR通行碼", "Attach MeQR Pass Code", "MeQRパスコードを添付");
+        put("ticketAttachFooter", "日志为最近的操作记录，MeQR通行码便于我们后续与你跟进；均由你手动选择是否上传", "日誌為最近的操作記錄，MeQR通行碼便於我們後續與你跟進；均由你手動選擇是否上傳", "日誌為最近的操作記錄，MeQR通行碼便於我們後續與你跟進；均由你手動選擇是否上傳", "The log contains recent app activity and the MeQR Pass Code lets us follow up with you — both are uploaded only if you opt in.", "ログは最近の操作記録、MeQRパスコードはフォローアップ用です。どちらも任意でアップロードを選択できます。");
+        put("ticketFormTitleRequired", "请填写标题", "請填寫標題", "請填寫標題", "Enter a title", "タイトルを入力してください");
+        put("ticketFormDescriptionRequired", "请填写问题描述", "請填寫問題描述", "請填寫問題描述", "Enter a description", "問題の詳細を入力してください");
+        put("ticketFormFailed", "提交失败，内容已保留，请重试", "提交失敗，內容已保留，請重試", "提交失敗，內容已保留，請重試", "Couldn't submit. Your draft is kept; please retry.", "送信できませんでした。入力内容は保持されています。再試行してください。");
+        put("ticketFormRateLimited", "提交过于频繁，请稍后重试。", "提交過於頻繁，請稍後重試。", "送出過於頻繁，請稍後重試。", "Too many submissions. Please try again later.", "送信回数が多すぎます。しばらくしてから再試行してください。");
+        put("ticketFormSubmitted", "工单已提交", "工單已提交", "工單已提交", "Ticket Submitted", "チケットを送信しました");
+        put("ticketFormSubmittedBody", "工单号：%s\nMeQR通行码：%s", "工單號：%s\nMeQR通行碼：%s", "工單號：%s\nMeQR通行碼：%s", "Ticket: %s\nMeQR Pass Code: %s", "チケット番号：%s\nMeQRパスコード：%s");
+        put("ticketFormEvidenceLimit", "最多添加 5 个图片或视频", "最多加入 5 個圖片或影片", "最多加入 5 個圖片或影片", "Add up to 5 photos or videos", "写真・動画は5件まで追加できます");
     }
 
     String t(String key) {

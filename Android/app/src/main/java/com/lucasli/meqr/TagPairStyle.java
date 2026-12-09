@@ -10,13 +10,30 @@ import android.text.style.ForegroundColorSpan;
 import android.widget.TextView;
 
 final class TagPairStyle {
-    static void apply(TextView view, TagPair pair, String language) {
-        String left = pair.left.display(language), right = pair.right.display(language);
-        SpannableString label = new SpannableString(left + "&" + right);
+    private static final int WHITE_BACKGROUND_SEPARATOR = 0xFF707070;
+
+    static int[] backgroundColors(TagPair pair) {
         int[] colors = pair.colors();
-        label.setSpan(new ForegroundColorSpan(pair.isCB() ? colors[0] : Color.WHITE), 0, left.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        label.setSpan(new ForegroundColorSpan(pair.isCB() ? Color.GRAY : Color.WHITE), left.length(), left.length() + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        label.setSpan(new ForegroundColorSpan(pair.isCB() ? colors[1] : Color.WHITE), left.length() + 1, label.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return pair.isCB() ? OrdinaryTagStyle.outlineColors(colors) : colors;
+    }
+
+    private static int[] textColors(TagPair pair) {
+        return new int[]{memberInk(pair.left, pair.isCB()), pair.isCB() ? WHITE_BACKGROUND_SEPARATOR : Color.WHITE,
+                memberInk(pair.right, pair.isCB())};
+    }
+
+    private static int memberInk(TagPair.Member member, boolean whiteBackground) {
+        if (whiteBackground) return OrdinaryTagStyle.darkened(member.color(), 4.5, member.isCN());
+        return member.isCN() ? new TagTextContrast(new int[]{member.color()}).foreground : Color.WHITE;
+    }
+
+    static void apply(TextView view, TagPair pair, String language) {
+        String left = pair.leftName(language), right = pair.rightName(language);
+        SpannableString label = new SpannableString(left + "&" + right);
+        int[] colors = textColors(pair);
+        label.setSpan(new ForegroundColorSpan(colors[0]), 0, left.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        label.setSpan(new ForegroundColorSpan(colors[1]), left.length(), left.length() + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        label.setSpan(new ForegroundColorSpan(colors[2]), left.length() + 1, label.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         view.setText(label);
         view.setTextColor(Color.WHITE);
         view.setShadowLayer(pair.isCB() ? 0 : view.getResources().getDisplayMetrics().density, 0, 0, 0x73000000);
@@ -24,7 +41,7 @@ final class TagPairStyle {
     }
 
     static void draw(Canvas canvas, TagPair pair, String language, RectF bounds, Paint source, float density) {
-        TagSegmentDrawable background = new TagSegmentDrawable(pair.colors(), bounds.height() / 2, pair.isCB() ? 2 * density : 0);
+        TagSegmentDrawable background = new TagSegmentDrawable(backgroundColors(pair), bounds.height() / 2, pair.isCB() ? 2 * density : 0);
         int save = canvas.save();
         canvas.translate(bounds.left, bounds.top);
         background.setBounds(0, 0, Math.round(bounds.width()), Math.round(bounds.height()));
@@ -33,9 +50,8 @@ final class TagPairStyle {
         paint.setStyle(Paint.Style.FILL);
         paint.setTextAlign(Paint.Align.LEFT);
         if (!pair.isCB()) paint.setShadowLayer(density, 0, 0, 0x73000000);
-        String[] parts = {pair.left.display(language), "&", pair.right.display(language)};
-        int[] colors = {pair.isCB() ? pair.left.color() : Color.WHITE, pair.isCB() ? Color.GRAY : Color.WHITE,
-                pair.isCB() ? pair.right.color() : Color.WHITE};
+        String[] parts = {pair.leftName(language), "&", pair.rightName(language)};
+        int[] colors = textColors(pair);
         float width = paint.measureText(String.join("", parts));
         float scale = Math.min(1, Math.max(1, bounds.width() - 12 * density) / Math.max(1, width));
         canvas.translate((bounds.width() - width * scale) / 2, 0);

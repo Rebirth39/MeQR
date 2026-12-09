@@ -115,7 +115,7 @@ final class EventStore {
                 }
             } catch (Exception ignored) {
                 if (events.isEmpty()) {
-                    events.add(MeQrEvent.defaultEvent());
+                    events.add(MeQrEvent.defaultEvent(new I18n(context)));
                 }
             }
         }).start();
@@ -148,7 +148,7 @@ final class EventStore {
         events.clear();
         loadError = false;
         if (!dataFile.exists()) {
-            events.add(MeQrEvent.defaultEvent());
+            events.add(MeQrEvent.defaultEvent(new I18n(context)));
             return;
         }
         try {
@@ -161,7 +161,7 @@ final class EventStore {
             loadError = true;
         }
         if (events.isEmpty()) {
-            events.add(MeQrEvent.defaultEvent());
+            events.add(MeQrEvent.defaultEvent(new I18n(context)));
         }
         if (activeEventId != null && activeEvent() == null) {
             setActiveEvent(null);

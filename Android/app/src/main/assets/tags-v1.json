@@ -1,8 +1,96 @@
 {
   "schemaVersion": 1,
-  "revision": "2026.10.13.1",
-  "updatedAt": "2026-10-13",
+  "revision": "2026.12.09.1",
+  "updatedAt": "2026-12-09",
   "changelog": [
+    {
+      "revision": "2026.12.09.1",
+      "date": "2026-12-09",
+      "summary": {
+        "zhHans": "「偶像梦幻祭」补全 43 位角色 Tag：fine、流星队、ALKALOID、Eden、Valkyrie、2wink、Crazy:B、UNDEAD、Ra*bits、红月、Knights、Switch、MaM 全员，以及 Special for Princess! 与 MELLOW DEAR US 全部新角色；角色配色以官方应援色为准。另新增「最终幻想14」作品 Tag（工单）。",
+        "zhHantHK": "「偶像夢幻祭」補全 43 位角色 Tag：fine、流星隊、ALKALOID、Eden、Valkyrie、2wink、Crazy:B、UNDEAD、Ra*bits、紅月、Knights、Switch、MaM 全員，以及 Special for Princess! 與 MELLOW DEAR US 全部新角色；角色配色以官方應援色為準。另新增「最終幻想14」作品 Tag（工單）。",
+        "zhHantTW": "「偶像夢幻祭」補全 43 位角色 Tag：fine、流星隊、ALKALOID、Eden、Valkyrie、2wink、Crazy:B、UNDEAD、Ra*bits、紅月、Knights、Switch、MaM 全員，以及 Special for Princess! 與 MELLOW DEAR US 全部新角色；角色配色以官方應援色為準。另新增「最終幻想14」作品 Tag（工單）。",
+        "en": "Added 43 Ensemble Stars character tags covering the rest of fine, RYUSEITAI, ALKALOID, Eden, Valkyrie, 2wink, Crazy:B, UNDEAD, Ra*bits, AKATSUKI, Knights, Switch, and MaM, plus every member of Special for Princess! and MELLOW DEAR US, all using their official image colors. Also added a Final Fantasy XIV work tag (ticket).",
+        "ja": "「あんさんぶるスターズ」に 43 名のキャラクター Tag を追加：fine・流星隊・ALKALOID・Eden・Valkyrie・2wink・Crazy:B・UNDEAD・Ra*bits・紅月・Knights・Switch・MaM の全員に加え、Special for Princess! と MELLOW DEAR US の全メンバー。配色は公式イメージカラー準拠。さらに「ファイナルファンタジーXIV」作品 Tag を追加（チケット対応）。"
+      }
+    },
+    {
+      "revision": "2026.11.29.1",
+      "date": "2026-11-29",
+      "summary": {
+        "zhHans": "新增「魔法少女小圆」作品分类，含鹿目圆、晓美焰、巴麻美、佐仓杏子、美树沙耶香五位角色 Tag。作品 Tag 采用五位角色代表色的多色配色，角色配色参考原作形象（粉/黑/黄/红/蓝）。",
+        "zhHantHK": "新增「魔法少女小圓」作品分類，含鹿目圓、曉美焰、巴麻美、佐倉杏子、美樹沙耶香五位角色 Tag。作品 Tag 採用五位角色代表色的多色配色，角色配色參考原作形象（粉/黑/黃/紅/藍）。",
+        "zhHantTW": "新增「魔法少女小圓」作品分類，含鹿目圓、曉美焰、巴麻美、佐倉杏子、美樹沙耶香五位角色 Tag。作品 Tag 採用五位角色代表色的多色配色，角色配色參考原作形象（粉/黑/黃/紅/藍）。",
+        "en": "Added the Puella Magi Madoka Magica category with character tags for Madoka Kaname, Homura Akemi, Mami Tomoe, Kyoko Sakura, and Sayaka Miki. The work tag uses a five-color palette of the main cast; character colors follow their canonical themes (pink/black/yellow/red/blue).",
+        "ja": "「魔法少女まどか☆マギカ」カテゴリを新設し、鹿目まどか・暁美ほむら・巴マミ・佐倉杏子・美樹さやかの 5 キャラクター Tag を追加。作品 Tag は主要 5 人のイメージカラー（ピンク/黒/黄/赤/青）によるマルチカラー。"
+      }
+    },
+    {
+      "revision": "2026.11.08.1",
+      "date": "2026-11-08",
+      "summary": {
+        "zhHans": "新增「艾维里奥斯系列」「甘雨」「中二节奏」Tag。艾维里奥斯系列归入术力口分类；中二节奏新建作品分类，英文名按工单指定 CHINITHM，官方拼写 CHUNITHM 保留为搜索别名。配色均为参考官方视觉的 MeQR 代表色。",
+        "zhHantHK": "新增「艾維裡奧斯系列」「甘雨」「中二節奏」Tag。艾維裡奧斯系列歸入術力口分類；中二節奏新建作品分類，英文名按工單指定 CHINITHM，官方拼寫 CHUNITHM 保留為搜尋別名。配色均為參考官方視覺的 MeQR 代表色。",
+        "zhHantTW": "新增「艾維裡奧斯系列」「甘雨」「中二節奏」Tag。艾維裡奧斯系列歸入術力口分類；中二節奏新建作品分類，英文名按工單指定 CHINITHM，官方拼寫 CHUNITHM 保留為搜尋別名。配色均為參考官方視覺的 MeQR 代表色。",
+        "en": "Added The Evillious Chronicles, Ganyu, and CHUNITHM tags. The Evillious Chronicles goes under the VOCALOID category; CHUNITHM gets a new work category, using the ticket-requested English name CHINITHM with the official spelling CHUNITHM kept as a search alias. Colors are MeQR representative colors based on official visuals.",
+        "ja": "「エヴィリオスシリーズ」「甘雨」「中二节奏（チュウニズム）」のタグを追加。エヴィリオスシリーズはVOCALOID分類に帰属、中二节奏は新規作品分類を作成。英名は依頼指定のCHINITHMとし、公式表記CHUNITHMは検索用別名に保持。配色は公式ビジュアルを参考にしたMeQR代表色。"
+      }
+    },
+    {
+      "revision": "2026.11.04.1",
+      "date": "2026-11-04",
+      "summary": {
+        "zhHans": "新增「IVL（第五人格职业联赛）」Tag，配色取自 IVL 官方标志红与黑。",
+        "zhHantHK": "新增「IVL（第五人格職業聯賽）」Tag，配色取自 IVL 官方標誌紅與黑。",
+        "zhHantTW": "新增「IVL（第五人格職業聯賽）」Tag，配色取自 IVL 官方標誌紅與黑。",
+        "en": "Added the IVL (Identity V League) tag, using the official IVL logo red and black.",
+        "ja": "「Identity V League（IVL）」のタグを追加。配色は公式ロゴの赤と黒を採用。"
+      }
+    },
+    {
+      "revision": "2026.10.27.1",
+      "date": "2026-10-27",
+      "summary": {
+        "zhHans": "新增「姜饼人王国」作品 Tag。",
+        "zhHantHK": "新增「薑餅人王國」作品 Tag。",
+        "zhHantTW": "新增「薑餅人王國」作品 Tag。",
+        "en": "Added the CookieRun: Kingdom Tag.",
+        "ja": "「クッキーラン：キングダム」のタグを追加。"
+      }
+    },
+    {
+      "revision": "2026.10.21.1",
+      "date": "2026-10-21",
+      "summary": {
+        "zhHans": "新增「第五人格」作品 Tag。",
+        "zhHantHK": "新增「第五人格」作品 Tag。",
+        "zhHantTW": "新增「第五人格」作品 Tag。",
+        "en": "Added the Identity V Tag.",
+        "ja": "「Identity V 第五人格」のタグを追加。"
+      }
+    },
+    {
+      "revision": "2026.10.16.1",
+      "date": "2026-10-16",
+      "summary": {
+        "zhHans": "新增崩坏：星穹铁道角色青雀与绯英。",
+        "zhHantHK": "新增崩壞：星穹鐵道角色青雀與緋英。",
+        "zhHantTW": "新增崩壞：星穹鐵道角色青雀與緋英。",
+        "en": "Added Honkai: Star Rail characters Qingque and Evanescia.",
+        "ja": "崩壊：スターレイルのキャラクター「青雀」と「緋英」を追加。"
+      }
+    },
+    {
+      "revision": "2026.10.14.1",
+      "date": "2026-10-14",
+      "summary": {
+        "zhHans": "新增崩坏：星穹铁道角色虚照（Nihilux）。",
+        "zhHantHK": "新增崩壞：星穹鐵道角色虛照（Nihilux）。",
+        "zhHantTW": "新增崩壞：星穹鐵道角色虛照（Nihilux）。",
+        "en": "Added the Honkai: Star Rail character Nihilux.",
+        "ja": "崩壊：スターレイルのキャラクター「虚照」を追加。"
+      }
+    },
     {
       "revision": "2026.10.13.1",
       "date": "2026-10-13",
@@ -358,6 +446,10 @@
         {
           "start": "tag-0520",
           "end": "tag-0520"
+        },
+        {
+          "start": "tag-0539",
+          "end": "tag-0539"
         }
       ]
     },
@@ -470,6 +562,14 @@
         {
           "start": "tag-0531",
           "end": "tag-0532"
+        },
+        {
+          "start": "tag-0533",
+          "end": "tag-0533"
+        },
+        {
+          "start": "tag-0534",
+          "end": "tag-0535"
         }
       ]
     },
@@ -498,6 +598,10 @@
         {
           "start": "tag-0525",
           "end": "tag-0525"
+        },
+        {
+          "start": "tag-0540",
+          "end": "tag-0540"
         }
       ]
     },
@@ -546,6 +650,10 @@
         {
           "start": "tag-0490",
           "end": "tag-0490"
+        },
+        {
+          "start": "tag-0558",
+          "end": "tag-0600"
         }
       ]
     },
@@ -858,18 +966,38 @@
       ]
     },
     {
-      "id": "ip-maimai",
+      "id": "arcade-rhythm",
       "names": {
-        "zhHans": "maimai",
-        "zhHantHK": "maimai",
-        "zhHantTW": "maimai",
-        "en": "maimai",
-        "ja": "maimai"
+        "zhHans": "街机音游",
+        "zhHantHK": "街機音遊",
+        "zhHantTW": "街機音遊",
+        "en": "Arcade Rhythm Games",
+        "ja": "アーケード音ゲー"
       },
       "ranges": [
         {
           "start": "tag-0357",
           "end": "tag-0363"
+        },
+        {
+          "start": "tag-0541",
+          "end": "tag-0541"
+        },
+        {
+          "start": "tag-0544",
+          "end": "tag-0544"
+        },
+        {
+          "start": "tag-0545",
+          "end": "tag-0545"
+        },
+        {
+          "start": "tag-0546",
+          "end": "tag-0546"
+        },
+        {
+          "start": "tag-0547",
+          "end": "tag-0547"
         }
       ]
     },
@@ -1102,6 +1230,170 @@
         {
           "start": "tag-0530",
           "end": "tag-0530"
+        }
+      ]
+    },
+    {
+      "id": "ip-identity-v",
+      "names": {
+        "zhHans": "第五人格",
+        "zhHantHK": "第五人格",
+        "zhHantTW": "第五人格",
+        "en": "Identity V",
+        "ja": "Identity V 第五人格"
+      },
+      "ranges": [
+        {
+          "start": "tag-0536",
+          "end": "tag-0536"
+        },
+        {
+          "start": "tag-0538",
+          "end": "tag-0538"
+        }
+      ]
+    },
+    {
+      "id": "ip-cookierun-kingdom",
+      "names": {
+        "zhHans": "姜饼人王国",
+        "zhHantHK": "薑餅人王國",
+        "zhHantTW": "薑餅人王國",
+        "en": "CookieRun: Kingdom",
+        "ja": "クッキーラン：キングダム"
+      },
+      "ranges": [
+        {
+          "start": "tag-0537",
+          "end": "tag-0537"
+        }
+      ]
+    },
+    {
+      "id": "ip-monster-hunter",
+      "names": {
+        "zhHans": "怪物猎人",
+        "zhHantHK": "魔物獵人",
+        "zhHantTW": "魔物獵人",
+        "en": "Monster Hunter",
+        "ja": "モンスターハンター"
+      },
+      "ranges": [
+        {
+          "start": "tag-0542",
+          "end": "tag-0542"
+        }
+      ]
+    },
+    {
+      "id": "ip-witch-trials",
+      "names": {
+        "zhHans": "魔法少女的魔女审判",
+        "zhHantHK": "魔法少女的魔女審判",
+        "zhHantTW": "魔法少女的魔女審判",
+        "en": "Magical Girl Witch Trials",
+        "ja": "魔法少女ノ魔女裁判"
+      },
+      "ranges": [
+        {
+          "start": "tag-0543",
+          "end": "tag-0543"
+        }
+      ]
+    },
+    {
+      "id": "ip-initial-d",
+      "names": {
+        "zhHans": "头文字D",
+        "zhHantHK": "頭文字D",
+        "zhHantTW": "頭文字D",
+        "en": "Initial D",
+        "ja": "頭文字D"
+      },
+      "ranges": [
+        {
+          "start": "tag-0548",
+          "end": "tag-0548"
+        }
+      ]
+    },
+    {
+      "id": "ip-wangan",
+      "names": {
+        "zhHans": "湾岸",
+        "zhHantHK": "灣岸",
+        "zhHantTW": "灣岸",
+        "en": "Wangan Midnight",
+        "ja": "湾岸ミッドナイト"
+      },
+      "ranges": [
+        {
+          "start": "tag-0549",
+          "end": "tag-0549"
+        }
+      ]
+    },
+    {
+      "id": "ip-tuha",
+      "names": {
+        "zhHans": "吐哈",
+        "zhHantHK": "吐哈",
+        "zhHantTW": "吐哈",
+        "en": "Tuha",
+        "ja": "吐哈"
+      },
+      "ranges": [
+        {
+          "start": "tag-0550",
+          "end": "tag-0550"
+        }
+      ]
+    },
+    {
+      "id": "ip-vct",
+      "names": {
+        "zhHans": "无畏契约赛事",
+        "zhHantHK": "無畏契約賽事",
+        "zhHantTW": "無畏契約賽事",
+        "en": "VCT",
+        "ja": "VCT"
+      },
+      "ranges": [
+        {
+          "start": "tag-0551",
+          "end": "tag-0551"
+        }
+      ]
+    },
+    {
+      "id": "ip-madoka",
+      "names": {
+        "zhHans": "魔法少女小圆",
+        "zhHantHK": "魔法少女小圓",
+        "zhHantTW": "魔法少女小圓",
+        "en": "Puella Magi Madoka Magica",
+        "ja": "魔法少女まどか☆マギカ"
+      },
+      "ranges": [
+        {
+          "start": "tag-0552",
+          "end": "tag-0557"
+        }
+      ]
+    },
+    {
+      "id": "ip-ff14",
+      "names": {
+        "zhHans": "最终幻想",
+        "zhHantHK": "最終幻想",
+        "zhHantTW": "最終幻想",
+        "en": "Final Fantasy",
+        "ja": "ファイナルファンタジー"
+      },
+      "ranges": [
+        {
+          "start": "tag-0601",
+          "end": "tag-0601"
         }
       ]
     }
@@ -12997,6 +13289,1480 @@
       "solidColor": "#2070A0",
       "kind": "character",
       "parentID": "tag-0103"
+    },
+    {
+      "id": "tag-0533",
+      "names": {
+        "zhHans": "虚照",
+        "zhHantHK": "虛照",
+        "zhHantTW": "虛照",
+        "en": "Nihilux",
+        "ja": "虚照"
+      },
+      "aliases": [
+        "虚照",
+        "虛照",
+        "Nihilux",
+        "nihilux",
+        "ステラ",
+        "模糊二维马",
+        "模糊二維馬",
+        "高清条形马",
+        "高清條形馬"
+      ],
+      "colors": [
+        "#7166EC",
+        "#FFFFFF",
+        "#000000"
+      ],
+      "solidColor": "#7166EC",
+      "kind": "character",
+      "parentID": "tag-0103"
+    },
+    {
+      "id": "tag-0534",
+      "names": {
+        "zhHans": "青雀",
+        "zhHantHK": "青雀",
+        "zhHantTW": "青雀",
+        "en": "Qingque",
+        "ja": "青雀"
+      },
+      "aliases": [
+        "Qingque",
+        "qing que",
+        "セイジャク"
+      ],
+      "colors": [
+        "#84ABAB"
+      ],
+      "solidColor": "#84ABAB",
+      "kind": "character",
+      "parentID": "tag-0103"
+    },
+    {
+      "id": "tag-0535",
+      "names": {
+        "zhHans": "绯英",
+        "zhHantHK": "緋英",
+        "zhHantTW": "緋英",
+        "en": "Evanescia",
+        "ja": "緋英"
+      },
+      "aliases": [
+        "Evanescia",
+        "ヒエイ"
+      ],
+      "colors": [
+        "#E6A2B9"
+      ],
+      "solidColor": "#E6A2B9",
+      "kind": "character",
+      "parentID": "tag-0103"
+    },
+    {
+      "id": "tag-0536",
+      "names": {
+        "zhHans": "第五人格",
+        "zhHantHK": "第五人格",
+        "zhHantTW": "第五人格",
+        "en": "Identity V",
+        "ja": "Identity V 第五人格"
+      },
+      "aliases": [
+        "IdentityV",
+        "Identity Ⅴ",
+        "Identity5",
+        "第五",
+        "D5",
+        "アイデンティティⅤ",
+        "アイデンティティV"
+      ],
+      "colors": [
+        "#20221C"
+      ],
+      "solidColor": "#20221C",
+      "kind": "work"
+    },
+    {
+      "id": "tag-0537",
+      "names": {
+        "zhHans": "姜饼人王国",
+        "zhHantHK": "薑餅人王國",
+        "zhHantTW": "薑餅人王國",
+        "en": "CookieRun: Kingdom",
+        "ja": "クッキーラン：キングダム"
+      },
+      "aliases": [
+        "冲呀！饼干人：王国",
+        "饼干人王国",
+        "Cookie Run: Kingdom",
+        "CRK",
+        "姜饼人：王国",
+        "薑餅人：王國"
+      ],
+      "colors": [
+        "#F43D37",
+        "#FFFF8F"
+      ],
+      "solidColor": "#F43D37",
+      "kind": "work"
+    },
+    {
+      "id": "tag-0538",
+      "names": {
+        "zhHans": "IVL（第五人格职业联赛）",
+        "zhHantHK": "IVL（第五人格職業聯賽）",
+        "zhHantTW": "IVL（第五人格職業聯賽）",
+        "en": "Identity V League (IVL)",
+        "ja": "Identity V League（IVL）"
+      },
+      "aliases": [
+        "ivl",
+        "Identity V League",
+        "identityvleague",
+        "第五人格职业联赛",
+        "第五人格職業聯賽",
+        "职业联赛",
+        "職業聯賽"
+      ],
+      "colors": [
+        "#A93823",
+        "#000000"
+      ],
+      "solidColor": "#A93823",
+      "kind": "group",
+      "parentID": "tag-0536"
+    },
+    {
+      "id": "tag-0539",
+      "names": {
+        "zhHans": "艾维里奥斯系列",
+        "zhHantHK": "艾維裡奧斯系列",
+        "zhHantTW": "艾維裡奧斯系列",
+        "en": "The Evillious Chronicles",
+        "ja": "エヴィリオスシリーズ"
+      },
+      "aliases": [
+        "evillious",
+        "evilliouschronicles",
+        "the evillious chronicles",
+        "恶之系列",
+        "惡之系列",
+        "恶之大罪",
+        "惡之大罪",
+        "七宗罪系列",
+        "悪ノシリーズ",
+        "悪ノ大罪シリーズ",
+        "エヴィリオス",
+        "mothy",
+        "恶之P"
+      ],
+      "colors": [
+        "#FFB000",
+        "#1F1A17"
+      ],
+      "solidColor": "#FFB000",
+      "kind": "work",
+      "parentID": "tag-0028"
+    },
+    {
+      "id": "tag-0540",
+      "names": {
+        "zhHans": "甘雨",
+        "zhHantHK": "甘雨",
+        "zhHantTW": "甘雨",
+        "en": "Ganyu",
+        "ja": "甘雨"
+      },
+      "aliases": [
+        "ganyu",
+        "Ganyu",
+        "椰羊",
+        "王小美"
+      ],
+      "colors": [
+        "#C9A063",
+        "#88B8E8"
+      ],
+      "solidColor": "#88B8E8",
+      "kind": "character",
+      "parentID": "tag-0107"
+    },
+    {
+      "id": "tag-0541",
+      "names": {
+        "zhHans": "中二节奏",
+        "zhHantHK": "中二節奏",
+        "zhHantTW": "中二節奏",
+        "en": "CHUNITHM",
+        "ja": "チュウニズム"
+      },
+      "aliases": [
+        "CHUNITHM",
+        "chunithm",
+        "Chunithm",
+        "チュウニズム",
+        "中二节奏",
+        "中二節奏",
+        "中二"
+      ],
+      "colors": [
+        "#FFDF00",
+        "#F09F2D"
+      ],
+      "solidColor": "#FFDF00",
+      "kind": "work"
+    },
+    {
+      "id": "tag-0542",
+      "names": {
+        "zhHans": "怪物猎人",
+        "zhHantHK": "魔物獵人",
+        "zhHantTW": "魔物獵人",
+        "en": "Monster Hunter",
+        "ja": "モンスターハンター"
+      },
+      "aliases": [
+        "怪猎",
+        "魔物猎人",
+        "MH",
+        "モンハン",
+        "monhun",
+        "MonsterHunter"
+      ],
+      "colors": [
+        "#3A6EA5"
+      ],
+      "solidColor": "#3A6EA5",
+      "kind": "work"
+    },
+    {
+      "id": "tag-0543",
+      "names": {
+        "zhHans": "魔法少女的魔女审判",
+        "zhHantHK": "魔法少女的魔女審判",
+        "zhHantTW": "魔法少女的魔女審判",
+        "en": "Magical Girl Witch Trials",
+        "ja": "魔法少女ノ魔女裁判"
+      },
+      "aliases": [
+        "魔女裁判",
+        "魔女审判",
+        "まのさば",
+        "manosaba",
+        "魔裁"
+      ],
+      "colors": [
+        "#7A5C9E"
+      ],
+      "solidColor": "#7A5C9E",
+      "kind": "work"
+    },
+    {
+      "id": "tag-0544",
+      "names": {
+        "zhHans": "狂热节拍",
+        "zhHantHK": "狂熱節拍",
+        "zhHantTW": "狂熱節拍",
+        "en": "beatmania IIDX",
+        "ja": "beatmania IIDX"
+      },
+      "aliases": [
+        "IIDX",
+        "iidx",
+        "Beatmania IIDX",
+        "beatmania iidx",
+        "弐寺"
+      ],
+      "colors": [
+        "#B91C2C"
+      ],
+      "solidColor": "#B91C2C",
+      "kind": "work"
+    },
+    {
+      "id": "tag-0545",
+      "names": {
+        "zhHans": "音律炫动",
+        "zhHantHK": "音律炫動",
+        "zhHantTW": "音律炫動",
+        "en": "SOUND VOLTEX",
+        "ja": "SOUND VOLTEX"
+      },
+      "aliases": [
+        "SDVX",
+        "sdvx",
+        "サウンドボルテックス",
+        "ボルテ",
+        "音律炫动"
+      ],
+      "colors": [
+        "#F28C28"
+      ],
+      "solidColor": "#F28C28",
+      "kind": "work"
+    },
+    {
+      "id": "tag-0546",
+      "names": {
+        "zhHans": "太鼓之达人",
+        "zhHantHK": "太鼓之達人",
+        "zhHantTW": "太鼓之達人",
+        "en": "Taiko no Tatsujin",
+        "ja": "太鼓の達人"
+      },
+      "aliases": [
+        "太鼓达人",
+        "太鼓の達人",
+        "太鼓達人",
+        "taiko",
+        "Taiko"
+      ],
+      "colors": [
+        "#E63022"
+      ],
+      "solidColor": "#E63022",
+      "kind": "work"
+    },
+    {
+      "id": "tag-0547",
+      "names": {
+        "zhHans": "音击",
+        "zhHantHK": "音擊",
+        "zhHantTW": "音擊",
+        "en": "ONGEKI",
+        "ja": "オンゲキ"
+      },
+      "aliases": [
+        "オンゲキ",
+        "ongeki",
+        "Ongeki"
+      ],
+      "colors": [
+        "#F58A97"
+      ],
+      "solidColor": "#F58A97",
+      "kind": "work"
+    },
+    {
+      "id": "tag-0548",
+      "names": {
+        "zhHans": "头文字D",
+        "zhHantHK": "頭文字D",
+        "zhHantTW": "頭文字D",
+        "en": "Initial D",
+        "ja": "頭文字D"
+      },
+      "aliases": [
+        "头文字D ARCADE",
+        "頭文字D ARCADE",
+        "Initial D Arcade Stage",
+        "头文字D街机"
+      ],
+      "colors": [
+        "#C8102E"
+      ],
+      "solidColor": "#C8102E",
+      "kind": "work"
+    },
+    {
+      "id": "tag-0549",
+      "names": {
+        "zhHans": "湾岸",
+        "zhHantHK": "灣岸",
+        "zhHantTW": "灣岸",
+        "en": "Wangan Midnight",
+        "ja": "湾岸ミッドナイト"
+      },
+      "aliases": [
+        "湾岸午夜",
+        "灣岸午夜",
+        "ワンミド",
+        "wangan",
+        "Wangan Midnight Maximum Tune",
+        "WMMT"
+      ],
+      "colors": [
+        "#1E3F8F"
+      ],
+      "solidColor": "#1E3F8F",
+      "kind": "work"
+    },
+    {
+      "id": "tag-0550",
+      "names": {
+        "zhHans": "吐哈",
+        "zhHantHK": "吐哈",
+        "zhHantTW": "吐哈",
+        "en": "Tuha",
+        "ja": "吐哈"
+      },
+      "aliases": [
+        "土哈",
+        "哈圈",
+        "说唱综艺",
+        "中国新说唱",
+        "中国有嘻哈",
+        "说唱",
+        "rap",
+        "hip-hop",
+        "HIPHOP",
+        "嘻哈"
+      ],
+      "colors": [
+        "#C9A227"
+      ],
+      "solidColor": "#C9A227",
+      "kind": "work"
+    },
+    {
+      "id": "tag-0551",
+      "names": {
+        "zhHans": "无畏契约赛事",
+        "zhHantHK": "無畏契約賽事",
+        "zhHantTW": "無畏契約賽事",
+        "en": "VCT",
+        "ja": "VCT"
+      },
+      "aliases": [
+        "vct",
+        "VCT",
+        "VALORANT Champions Tour",
+        "无畏契约冠军巡回赛",
+        "瓦罗兰特赛事",
+        "瓦赛事",
+        "Valorant",
+        "瓦"
+      ],
+      "colors": [
+        "#FF4655"
+      ],
+      "solidColor": "#FF4655",
+      "kind": "work"
+    },
+    {
+      "id": "tag-0552",
+      "names": {
+        "zhHans": "魔法少女小圆",
+        "zhHantHK": "魔法少女小圓",
+        "zhHantTW": "魔法少女小圓",
+        "en": "Puella Magi Madoka Magica",
+        "ja": "魔法少女まどか☆マギカ"
+      },
+      "aliases": [
+        "魔圆",
+        "魔圓",
+        "小圆",
+        "madoka",
+        "madokamagica",
+        "madoka magica",
+        "圆神",
+        "圓神"
+      ],
+      "colors": [
+        "#FFB7C5",
+        "#4A4453",
+        "#F3C623",
+        "#D93636",
+        "#3A7BD5"
+      ],
+      "solidColor": "#FFB7C5",
+      "kind": "work"
+    },
+    {
+      "id": "tag-0553",
+      "names": {
+        "zhHans": "鹿目圆",
+        "zhHantHK": "鹿目圓",
+        "zhHantTW": "鹿目圓",
+        "en": "Madoka Kaname",
+        "ja": "鹿目まどか"
+      },
+      "aliases": [
+        "小圆",
+        "馒头卡",
+        "madoka",
+        "kaname madoka"
+      ],
+      "colors": [
+        "#FFB7C5"
+      ],
+      "solidColor": "#FFB7C5",
+      "kind": "character"
+    },
+    {
+      "id": "tag-0554",
+      "names": {
+        "zhHans": "晓美焰",
+        "zhHantHK": "曉美焰",
+        "zhHantTW": "曉美焰",
+        "en": "Homura Akemi",
+        "ja": "暁美ほむら"
+      },
+      "aliases": [
+        "焰",
+        "吼姆拉",
+        "吼姆拉酱",
+        "homura",
+        "akemi homura"
+      ],
+      "colors": [
+        "#4A4453"
+      ],
+      "solidColor": "#4A4453",
+      "kind": "character"
+    },
+    {
+      "id": "tag-0555",
+      "names": {
+        "zhHans": "巴麻美",
+        "zhHantHK": "巴麻美",
+        "zhHantTW": "巴麻美",
+        "en": "Mami Tomoe",
+        "ja": "巴マミ"
+      },
+      "aliases": [
+        "学姐",
+        "麻美",
+        "麻美姐",
+        "mami",
+        "tomoe mami"
+      ],
+      "colors": [
+        "#F3C623"
+      ],
+      "solidColor": "#F3C623",
+      "kind": "character"
+    },
+    {
+      "id": "tag-0556",
+      "names": {
+        "zhHans": "佐仓杏子",
+        "zhHantHK": "佐倉杏子",
+        "zhHantTW": "佐倉杏子",
+        "en": "Kyoko Sakura",
+        "ja": "佐倉杏子"
+      },
+      "aliases": [
+        "杏子",
+        "kyoko",
+        "kyoko sakura"
+      ],
+      "colors": [
+        "#D93636"
+      ],
+      "solidColor": "#D93636",
+      "kind": "character"
+    },
+    {
+      "id": "tag-0557",
+      "names": {
+        "zhHans": "美树沙耶香",
+        "zhHantHK": "美樹沙耶香",
+        "zhHantTW": "美樹沙耶香",
+        "en": "Sayaka Miki",
+        "ja": "美樹さやか"
+      },
+      "aliases": [
+        "沙耶香",
+        "沙耶加",
+        "爽哥",
+        "sayaka",
+        "miki sayaka"
+      ],
+      "colors": [
+        "#3A7BD5"
+      ],
+      "solidColor": "#3A7BD5",
+      "kind": "character"
+    },
+    {
+      "id": "tag-0558",
+      "names": {
+        "zhHans": "天祥院英智",
+        "zhHantHK": "天祥院英智",
+        "zhHantTW": "天祥院英智",
+        "en": "Eichi Tenshouin",
+        "ja": "天祥院英智"
+      },
+      "aliases": [
+        "eichi",
+        "eichi tenshouin"
+      ],
+      "colors": [
+        "#FFF3B8"
+      ],
+      "solidColor": "#FFF3B8",
+      "kind": "character",
+      "parentID": "tag-0111"
+    },
+    {
+      "id": "tag-0559",
+      "names": {
+        "zhHans": "日日树涉",
+        "zhHantHK": "日日樹涉",
+        "zhHantTW": "日日樹涉",
+        "en": "Wataru Hibiki",
+        "ja": "日々樹渉"
+      },
+      "aliases": [
+        "wataru",
+        "wataru hibiki"
+      ],
+      "colors": [
+        "#A1D8E2"
+      ],
+      "solidColor": "#A1D8E2",
+      "kind": "character",
+      "parentID": "tag-0111"
+    },
+    {
+      "id": "tag-0560",
+      "names": {
+        "zhHans": "姬宫桃李",
+        "zhHantHK": "姬宮桃李",
+        "zhHantTW": "姬宮桃李",
+        "en": "Tori Himemiya",
+        "ja": "姫宮桃李"
+      },
+      "aliases": [
+        "tori",
+        "tori himemiya"
+      ],
+      "colors": [
+        "#F5B2B2"
+      ],
+      "solidColor": "#F5B2B2",
+      "kind": "character",
+      "parentID": "tag-0111"
+    },
+    {
+      "id": "tag-0561",
+      "names": {
+        "zhHans": "伏见弓弦",
+        "zhHantHK": "伏見弓弦",
+        "zhHantTW": "伏見弓弦",
+        "en": "Yuzuru Fushimi",
+        "ja": "伏見弓弦"
+      },
+      "aliases": [
+        "yuzuru",
+        "yuzuru fushimi"
+      ],
+      "colors": [
+        "#3E62AD"
+      ],
+      "solidColor": "#3E62AD",
+      "kind": "character",
+      "parentID": "tag-0111"
+    },
+    {
+      "id": "tag-0562",
+      "names": {
+        "zhHans": "守泽千秋",
+        "zhHantHK": "守澤千秋",
+        "zhHantTW": "守澤千秋",
+        "en": "Chiaki Morisawa",
+        "ja": "守沢千秋"
+      },
+      "aliases": [
+        "chiaki",
+        "chiaki morisawa"
+      ],
+      "colors": [
+        "#E60033"
+      ],
+      "solidColor": "#E60033",
+      "kind": "character",
+      "parentID": "tag-0111"
+    },
+    {
+      "id": "tag-0563",
+      "names": {
+        "zhHans": "深海奏汰",
+        "zhHantHK": "深海奏汰",
+        "zhHantTW": "深海奏汰",
+        "en": "Kanata Shinkai",
+        "ja": "深海奏汰"
+      },
+      "aliases": [
+        "kanata",
+        "kanata shinkai",
+        "puka"
+      ],
+      "colors": [
+        "#008DB7"
+      ],
+      "solidColor": "#008DB7",
+      "kind": "character",
+      "parentID": "tag-0111"
+    },
+    {
+      "id": "tag-0564",
+      "names": {
+        "zhHans": "南云铁虎",
+        "zhHantHK": "南雲鐵虎",
+        "zhHantTW": "南雲鐵虎",
+        "en": "Tetora Nagumo",
+        "ja": "南雲鉄虎"
+      },
+      "aliases": [
+        "tetora",
+        "tetora nagumo"
+      ],
+      "colors": [
+        "#302833"
+      ],
+      "solidColor": "#302833",
+      "kind": "character",
+      "parentID": "tag-0111"
+    },
+    {
+      "id": "tag-0565",
+      "names": {
+        "zhHans": "高峯翠",
+        "zhHantHK": "高峯翠",
+        "zhHantTW": "高峯翠",
+        "en": "Midori Takamine",
+        "ja": "高峯翠"
+      },
+      "aliases": [
+        "midori",
+        "midori takamine"
+      ],
+      "colors": [
+        "#00533F"
+      ],
+      "solidColor": "#00533F",
+      "kind": "character",
+      "parentID": "tag-0111"
+    },
+    {
+      "id": "tag-0566",
+      "names": {
+        "zhHans": "仙石忍",
+        "zhHantHK": "仙石忍",
+        "zhHantTW": "仙石忍",
+        "en": "Shinobu Sengoku",
+        "ja": "仙石忍"
+      },
+      "aliases": [
+        "shinobu",
+        "shinobu sengoku"
+      ],
+      "colors": [
+        "#FFDC00"
+      ],
+      "solidColor": "#FFDC00",
+      "kind": "character",
+      "parentID": "tag-0111"
+    },
+    {
+      "id": "tag-0567",
+      "names": {
+        "zhHans": "礼濑真宵",
+        "zhHantHK": "禮瀨真宵",
+        "zhHantTW": "禮瀨真宵",
+        "en": "Mayoi Ayase",
+        "ja": "礼瀬マヨイ"
+      },
+      "aliases": [
+        "mayoi",
+        "mayoi ayase"
+      ],
+      "colors": [
+        "#522F60"
+      ],
+      "solidColor": "#522F60",
+      "kind": "character",
+      "parentID": "tag-0111"
+    },
+    {
+      "id": "tag-0568",
+      "names": {
+        "zhHans": "风早巽",
+        "zhHantHK": "風早巽",
+        "zhHantTW": "風早巽",
+        "en": "Tatsumi Kazehaya",
+        "ja": "風早巽"
+      },
+      "aliases": [
+        "tatsumi",
+        "tatsumi kazehaya"
+      ],
+      "colors": [
+        "#7EBDA6"
+      ],
+      "solidColor": "#7EBDA6",
+      "kind": "character",
+      "parentID": "tag-0111"
+    },
+    {
+      "id": "tag-0569",
+      "names": {
+        "zhHans": "乱凪砂",
+        "zhHantHK": "亂凪砂",
+        "zhHantTW": "亂凪砂",
+        "en": "Nagisa Ran",
+        "ja": "乱凪砂"
+      },
+      "aliases": [
+        "nagisa",
+        "nagisa ran"
+      ],
+      "colors": [
+        "#A73736"
+      ],
+      "solidColor": "#A73736",
+      "kind": "character",
+      "parentID": "tag-0111"
+    },
+    {
+      "id": "tag-0570",
+      "names": {
+        "zhHans": "巴日和",
+        "zhHantHK": "巴日和",
+        "zhHantTW": "巴日和",
+        "en": "Hiyori Tomoe",
+        "ja": "巴日和"
+      },
+      "aliases": [
+        "hiyori",
+        "hiyori tomoe"
+      ],
+      "colors": [
+        "#B8D200"
+      ],
+      "solidColor": "#B8D200",
+      "kind": "character",
+      "parentID": "tag-0111"
+    },
+    {
+      "id": "tag-0571",
+      "names": {
+        "zhHans": "涟纯",
+        "zhHantHK": "漣純",
+        "zhHantTW": "漣純",
+        "en": "Jun Sazanami",
+        "ja": "漣ジュン"
+      },
+      "aliases": [
+        "jun",
+        "jun sazanami"
+      ],
+      "colors": [
+        "#192F60"
+      ],
+      "solidColor": "#192F60",
+      "kind": "character",
+      "parentID": "tag-0111"
+    },
+    {
+      "id": "tag-0572",
+      "names": {
+        "zhHans": "斋宫宗",
+        "zhHantHK": "齋宮宗",
+        "zhHantTW": "齋宮宗",
+        "en": "Shu Itsuki",
+        "ja": "斎宮宗"
+      },
+      "aliases": [
+        "shu",
+        "shu itsuki"
+      ],
+      "colors": [
+        "#E3ACAE"
+      ],
+      "solidColor": "#E3ACAE",
+      "kind": "character",
+      "parentID": "tag-0111"
+    },
+    {
+      "id": "tag-0573",
+      "names": {
+        "zhHans": "影片美伽",
+        "zhHantHK": "影片美伽",
+        "zhHantTW": "影片美伽",
+        "en": "Mika Kagehira",
+        "ja": "影片みか"
+      },
+      "aliases": [
+        "mika",
+        "mika kagehira"
+      ],
+      "colors": [
+        "#006A6C"
+      ],
+      "solidColor": "#006A6C",
+      "kind": "character",
+      "parentID": "tag-0111"
+    },
+    {
+      "id": "tag-0574",
+      "names": {
+        "zhHans": "葵日向",
+        "zhHantHK": "葵日向",
+        "zhHantTW": "葵日向",
+        "en": "Hinata Aoi",
+        "ja": "葵ひなた"
+      },
+      "aliases": [
+        "hinata",
+        "hinata aoi"
+      ],
+      "colors": [
+        "#EB6EA0"
+      ],
+      "solidColor": "#EB6EA0",
+      "kind": "character",
+      "parentID": "tag-0111"
+    },
+    {
+      "id": "tag-0575",
+      "names": {
+        "zhHans": "葵裕太",
+        "zhHantHK": "葵裕太",
+        "zhHantTW": "葵裕太",
+        "en": "Yuta Aoi",
+        "ja": "葵ゆうた"
+      },
+      "aliases": [
+        "yuta",
+        "yuta aoi"
+      ],
+      "colors": [
+        "#00A1E9"
+      ],
+      "solidColor": "#00A1E9",
+      "kind": "character",
+      "parentID": "tag-0111"
+    },
+    {
+      "id": "tag-0576",
+      "names": {
+        "zhHans": "HiMERU",
+        "zhHantHK": "HiMERU",
+        "zhHantTW": "HiMERU",
+        "en": "HiMERU",
+        "ja": "HiMERU"
+      },
+      "aliases": [
+        "himeru"
+      ],
+      "colors": [
+        "#89C3EB"
+      ],
+      "solidColor": "#89C3EB",
+      "kind": "character",
+      "parentID": "tag-0111"
+    },
+    {
+      "id": "tag-0577",
+      "names": {
+        "zhHans": "樱河琥珀",
+        "zhHantHK": "櫻河琥珀",
+        "zhHantTW": "櫻河琥珀",
+        "en": "Kohaku Oukawa",
+        "ja": "桜河こはく"
+      },
+      "aliases": [
+        "kohaku",
+        "kohaku oukawa"
+      ],
+      "colors": [
+        "#F4B3C2"
+      ],
+      "solidColor": "#F4B3C2",
+      "kind": "character",
+      "parentID": "tag-0111"
+    },
+    {
+      "id": "tag-0578",
+      "names": {
+        "zhHans": "椎名丹希",
+        "zhHantHK": "椎名丹希",
+        "zhHantTW": "椎名丹希",
+        "en": "Niki Shiina",
+        "ja": "椎名ニキ"
+      },
+      "aliases": [
+        "niki",
+        "niki shiina"
+      ],
+      "colors": [
+        "#507EA5"
+      ],
+      "solidColor": "#507EA5",
+      "kind": "character",
+      "parentID": "tag-0111"
+    },
+    {
+      "id": "tag-0579",
+      "names": {
+        "zhHans": "大神晃牙",
+        "zhHantHK": "大神晃牙",
+        "zhHantTW": "大神晃牙",
+        "en": "Koga Oogami",
+        "ja": "大神晃牙"
+      },
+      "aliases": [
+        "koga",
+        "koga oogami"
+      ],
+      "colors": [
+        "#C9CACA"
+      ],
+      "solidColor": "#C9CACA",
+      "kind": "character",
+      "parentID": "tag-0111"
+    },
+    {
+      "id": "tag-0580",
+      "names": {
+        "zhHans": "乙狩阿多尼斯",
+        "zhHantHK": "乙狩阿多尼斯",
+        "zhHantTW": "乙狩阿多尼斯",
+        "en": "Adonis Otogari",
+        "ja": "乙狩アドニス"
+      },
+      "aliases": [
+        "adonis",
+        "adonis otogari"
+      ],
+      "colors": [
+        "#915DA3"
+      ],
+      "solidColor": "#915DA3",
+      "kind": "character",
+      "parentID": "tag-0111"
+    },
+    {
+      "id": "tag-0581",
+      "names": {
+        "zhHans": "真白友也",
+        "zhHantHK": "真白友也",
+        "zhHantTW": "真白友也",
+        "en": "Tomoya Mashiro",
+        "ja": "真白友也"
+      },
+      "aliases": [
+        "tomoya",
+        "tomoya mashiro"
+      ],
+      "colors": [
+        "#EFDDB3"
+      ],
+      "solidColor": "#EFDDB3",
+      "kind": "character",
+      "parentID": "tag-0111"
+    },
+    {
+      "id": "tag-0582",
+      "names": {
+        "zhHans": "仁兔成鸣",
+        "zhHantHK": "仁兔成鳴",
+        "zhHantTW": "仁兔成鳴",
+        "en": "Nazuna Nito",
+        "ja": "仁兎なずな"
+      },
+      "aliases": [
+        "nazuna",
+        "nazuna nito"
+      ],
+      "colors": [
+        "#FFEC47"
+      ],
+      "solidColor": "#FFEC47",
+      "kind": "character",
+      "parentID": "tag-0111"
+    },
+    {
+      "id": "tag-0583",
+      "names": {
+        "zhHans": "紫之创",
+        "zhHantHK": "紫之創",
+        "zhHantTW": "紫之創",
+        "en": "Hajime Shino",
+        "ja": "紫之創"
+      },
+      "aliases": [
+        "hajime",
+        "hajime shino"
+      ],
+      "colors": [
+        "#CBB8D9"
+      ],
+      "solidColor": "#CBB8D9",
+      "kind": "character",
+      "parentID": "tag-0111"
+    },
+    {
+      "id": "tag-0584",
+      "names": {
+        "zhHans": "莲巳敬人",
+        "zhHantHK": "蓮巳敬人",
+        "zhHantTW": "蓮巳敬人",
+        "en": "Keito Hasumi",
+        "ja": "蓮巳敬人"
+      },
+      "aliases": [
+        "keito",
+        "keito hasumi"
+      ],
+      "colors": [
+        "#316745"
+      ],
+      "solidColor": "#316745",
+      "kind": "character",
+      "parentID": "tag-0111"
+    },
+    {
+      "id": "tag-0585",
+      "names": {
+        "zhHans": "鬼龙红郎",
+        "zhHantHK": "鬼龍紅郎",
+        "zhHantTW": "鬼龍紅郎",
+        "en": "Kuro Kiryu",
+        "ja": "鬼龍紅郎"
+      },
+      "aliases": [
+        "kuro",
+        "kuro kiryu"
+      ],
+      "colors": [
+        "#E83929"
+      ],
+      "solidColor": "#E83929",
+      "kind": "character",
+      "parentID": "tag-0111"
+    },
+    {
+      "id": "tag-0586",
+      "names": {
+        "zhHans": "神崎飒马",
+        "zhHantHK": "神崎颯馬",
+        "zhHantTW": "神崎颯馬",
+        "en": "Souma Kanzaki",
+        "ja": "神崎颯馬"
+      },
+      "aliases": [
+        "souma",
+        "souma kanzaki"
+      ],
+      "colors": [
+        "#5654A2"
+      ],
+      "solidColor": "#5654A2",
+      "kind": "character",
+      "parentID": "tag-0111"
+    },
+    {
+      "id": "tag-0587",
+      "names": {
+        "zhHans": "朔间凛月",
+        "zhHantHK": "朔間凜月",
+        "zhHantTW": "朔間凜月",
+        "en": "Ritsu Sakuma",
+        "ja": "朔間凛月"
+      },
+      "aliases": [
+        "ritsu",
+        "ritsu sakuma"
+      ],
+      "colors": [
+        "#001E43"
+      ],
+      "solidColor": "#001E43",
+      "kind": "character",
+      "parentID": "tag-0111"
+    },
+    {
+      "id": "tag-0588",
+      "names": {
+        "zhHans": "鸣上岚",
+        "zhHantHK": "鳴上嵐",
+        "zhHantTW": "鳴上嵐",
+        "en": "Arashi Narukami",
+        "ja": "鳴上嵐"
+      },
+      "aliases": [
+        "arashi",
+        "arashi narukami"
+      ],
+      "colors": [
+        "#EDDE7B"
+      ],
+      "solidColor": "#EDDE7B",
+      "kind": "character",
+      "parentID": "tag-0111"
+    },
+    {
+      "id": "tag-0589",
+      "names": {
+        "zhHans": "逆先夏目",
+        "zhHantHK": "逆先夏目",
+        "zhHantTW": "逆先夏目",
+        "en": "Natsume Sakasaki",
+        "ja": "逆先夏目"
+      },
+      "aliases": [
+        "natsume",
+        "natsume sakasaki"
+      ],
+      "colors": [
+        "#D70035"
+      ],
+      "solidColor": "#D70035",
+      "kind": "character",
+      "parentID": "tag-0111"
+    },
+    {
+      "id": "tag-0590",
+      "names": {
+        "zhHans": "青叶纺",
+        "zhHantHK": "青葉紡",
+        "zhHantTW": "青葉紡",
+        "en": "Tsumugi Aoba",
+        "ja": "青葉つむぎ"
+      },
+      "aliases": [
+        "tsumugi",
+        "tsumugi aoba"
+      ],
+      "colors": [
+        "#00608D"
+      ],
+      "solidColor": "#00608D",
+      "kind": "character",
+      "parentID": "tag-0111"
+    },
+    {
+      "id": "tag-0591",
+      "names": {
+        "zhHans": "春川宙",
+        "zhHantHK": "春川宙",
+        "zhHantTW": "春川宙",
+        "en": "Sora Harukawa",
+        "ja": "春川宙"
+      },
+      "aliases": [
+        "sora",
+        "sora harukawa"
+      ],
+      "colors": [
+        "#FFF352"
+      ],
+      "solidColor": "#FFF352",
+      "kind": "character",
+      "parentID": "tag-0111"
+    },
+    {
+      "id": "tag-0592",
+      "names": {
+        "zhHans": "三毛缟斑",
+        "zhHantHK": "三毛縞斑",
+        "zhHantTW": "三毛縞斑",
+        "en": "Madara Mikejima",
+        "ja": "三毛縞斑"
+      },
+      "aliases": [
+        "madara",
+        "madara mikejima",
+        "妈妈",
+        "媽媽"
+      ],
+      "colors": [
+        "#622D18"
+      ],
+      "solidColor": "#622D18",
+      "kind": "character",
+      "parentID": "tag-0111"
+    },
+    {
+      "id": "tag-0593",
+      "names": {
+        "zhHans": "冴雾笑主",
+        "zhHantHK": "冴霧笑主",
+        "zhHantTW": "冴霧笑主",
+        "en": "Esu Sagiri",
+        "ja": "冴霧笑主"
+      },
+      "aliases": [
+        "esu",
+        "esu sagiri",
+        "spri"
+      ],
+      "colors": [
+        "#80FFF4"
+      ],
+      "solidColor": "#80FFF4",
+      "kind": "character",
+      "parentID": "tag-0111"
+    },
+    {
+      "id": "tag-0594",
+      "names": {
+        "zhHans": "名都神无",
+        "zhHantHK": "名都神無",
+        "zhHantTW": "名都神無",
+        "en": "Kanna Natsu",
+        "ja": "名都神無"
+      },
+      "aliases": [
+        "kanna",
+        "kanna natsu"
+      ],
+      "colors": [
+        "#BACCB8"
+      ],
+      "solidColor": "#BACCB8",
+      "kind": "character",
+      "parentID": "tag-0111"
+    },
+    {
+      "id": "tag-0595",
+      "names": {
+        "zhHans": "花群冬芽",
+        "zhHantHK": "花群冬芽",
+        "zhHantTW": "花群冬芽",
+        "en": "Fuyume Hanamura",
+        "ja": "花群冬芽"
+      },
+      "aliases": [
+        "yume",
+        "fuyume",
+        "fuyume hanamura"
+      ],
+      "colors": [
+        "#CCADD9"
+      ],
+      "solidColor": "#CCADD9",
+      "kind": "character",
+      "parentID": "tag-0111"
+    },
+    {
+      "id": "tag-0596",
+      "names": {
+        "zhHans": "宝丈莱香",
+        "zhHantHK": "寶丈萊香",
+        "zhHantTW": "寶丈萊香",
+        "en": "Raika Hojo",
+        "ja": "宝丈萊香"
+      },
+      "aliases": [
+        "raika",
+        "raika hojo"
+      ],
+      "colors": [
+        "#298C7C"
+      ],
+      "solidColor": "#298C7C",
+      "kind": "character",
+      "parentID": "tag-0111"
+    },
+    {
+      "id": "tag-0597",
+      "names": {
+        "zhHans": "小鹿爵斯",
+        "zhHantHK": "小鹿爵斯",
+        "zhHantTW": "小鹿爵斯",
+        "en": "Juis Kojika",
+        "ja": "小鹿ジュイス"
+      },
+      "aliases": [
+        "juis",
+        "juis kojika"
+      ],
+      "colors": [
+        "#52CC53"
+      ],
+      "solidColor": "#52CC53",
+      "kind": "character",
+      "parentID": "tag-0111"
+    },
+    {
+      "id": "tag-0598",
+      "names": {
+        "zhHans": "圆果望见",
+        "zhHantHK": "圓果望見",
+        "zhHantTW": "圓果望見",
+        "en": "Nozomi Madoka",
+        "ja": "円果望見"
+      },
+      "aliases": [
+        "nozomi",
+        "nozomi madoka"
+      ],
+      "colors": [
+        "#981558"
+      ],
+      "solidColor": "#981558",
+      "kind": "character",
+      "parentID": "tag-0111"
+    },
+    {
+      "id": "tag-0599",
+      "names": {
+        "zhHans": "久远舞珠",
+        "zhHantHK": "久遠舞珠",
+        "zhHantTW": "久遠舞珠",
+        "en": "Mashu Kuon",
+        "ja": "久遠舞珠"
+      },
+      "aliases": [
+        "mashu",
+        "mashu kuon"
+      ],
+      "colors": [
+        "#F37A89"
+      ],
+      "solidColor": "#F37A89",
+      "kind": "character",
+      "parentID": "tag-0111"
+    },
+    {
+      "id": "tag-0600",
+      "names": {
+        "zhHans": "甘乐千岁",
+        "zhHantHK": "甘樂千歲",
+        "zhHantTW": "甘樂千歲",
+        "en": "Chitose Tsuzura",
+        "ja": "甘楽チトセ"
+      },
+      "aliases": [
+        "chitose",
+        "chitose tsuzura"
+      ],
+      "colors": [
+        "#304780"
+      ],
+      "solidColor": "#304780",
+      "kind": "character",
+      "parentID": "tag-0111"
+    },
+    {
+      "id": "tag-0601",
+      "names": {
+        "zhHans": "最终幻想14",
+        "zhHantHK": "最終幻想14",
+        "zhHantTW": "最終幻想14",
+        "en": "Final Fantasy XIV",
+        "ja": "ファイナルファンタジーXIV"
+      },
+      "aliases": [
+        "ff14",
+        "FF14",
+        "ffxiv",
+        "FFXIV",
+        "狒狒14",
+        "狒狒十四"
+      ],
+      "colors": [
+        "#3888CF"
+      ],
+      "solidColor": "#3888CF",
+      "kind": "work"
     }
   ],
   "groups": [

@@ -73,8 +73,20 @@ final class Ui {
         return themed;
     }
 
-    static GradientDrawable rounded(int color, int radius) {
-        GradientDrawable drawable = new GradientDrawable();
+    // Full-screen dialog chrome shared by the editor and onboarding: themed
+    // background plus status/navigation bar colors and light/dark icon flags.
+    static void fullscreenDialogWindow(android.app.Dialog dialog, int statusBarColor, int navigationBarColor, int systemUiFlags) {
+        android.view.Window window = dialog.getWindow();
+        if (window == null) return;
+        window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(BG));
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+        window.setStatusBarColor(statusBarColor);
+        window.setNavigationBarColor(navigationBarColor);
+        window.getDecorView().setSystemUiVisibility(systemUiFlags);
+        window.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT);
+    }
+
+    static GradientDrawable rounded(int color, int radius) {        GradientDrawable drawable = new GradientDrawable();
         drawable.setColor(color);
         drawable.setCornerRadius(radius);
         return drawable;

@@ -16,6 +16,8 @@ final class MeQrExchangeProfile {
     int version = 1;
     String name = "";
     String subtitle = "";
+    RichText nameRichText;
+    RichText subtitleRichText;
     String intro = "";
     String avatarBase64 = "";
     String backgroundBase64 = "";
@@ -43,7 +45,16 @@ final class MeQrExchangeProfile {
         profile.version = object.optInt("v", object.optInt("version", 1));
         profile.name = object.optString("n", object.optString("name", ""));
         profile.subtitle = object.optString("s", object.optString("subtitle", ""));
+        if (object.optJSONArray("nr") != null) {
+            profile.nameRichText = RichText.fromStored(object.optJSONArray("nr"), true);
+            profile.name = profile.nameRichText.plainText();
+        }
+        if (object.optJSONArray("sr") != null) {
+            profile.subtitleRichText = RichText.fromStored(object.optJSONArray("sr"), false);
+            profile.subtitle = profile.subtitleRichText.plainText();
+        }
         profile.intro = object.optString("u", object.optString("intro", profile.subtitle));
+        if (profile.subtitleRichText != null) profile.intro = profile.subtitle;
         profile.avatarBase64 = object.optString("a", object.optString("avatarJPEGBase64", ""));
         if (profile.avatarBase64.isEmpty()) {
             profile.avatarBase64 = MeQrAvatarThumbnail.decodeToJpegBase64(object.optString("at", ""));

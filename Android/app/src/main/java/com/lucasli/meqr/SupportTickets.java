@@ -9,6 +9,8 @@ import android.content.res.AssetFileDescriptor;
 import android.database.Cursor;
 import android.net.Uri;
 import android.provider.OpenableColumns;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.text.InputFilter;
 import android.text.InputType;
@@ -17,6 +19,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.EditText;
+import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -40,9 +43,12 @@ import java.util.UUID;
 final class SupportTickets {
     static final int PICK_ATTACHMENT = 1008;
     private static final long MAX_ATTACHMENT_BYTES = 50L * 1024L * 1024L;
+    private static final long MAX_LOG_BYTES = 256L * 1024L;
+    private static final int MAX_EVIDENCE = 5;
     private static final String BLANK_CODE_PATTERN = "[A-HJ-KM-NP-Z2-9]{6}";
     private static final String BASE = "https://report.meqrcode.cn";
     private static final String PREFS = "support";
+    private static Context appContext;
     private static final long ALERT_THROTTLE_MS = 60_000L;
     private static volatile String alertText;
     private static volatile long lastAlertCheck;
@@ -54,6 +60,7 @@ final class SupportTickets {
     private static java.util.function.Consumer<Uri> attachmentCallback;
 
     static final class TooLarge extends Exception { }
+    static final class SubmitRateLimited extends Exception { }
 
     private static final class SelectedAttachment {
         final Uri uri;
@@ -131,6 +138,7 @@ final class SupportTickets {
             startEpoch = blankEpoch;
         }
         final Context app = context.getApplicationContext();
+        appContext = app;
         new Thread(() -> {
             String code = null;
             String issuedDeviceId = null;
@@ -163,6 +171,7 @@ final class SupportTickets {
     }
 
     private static void firePendingBlankCallback() {
+        syncSupportCodeProfileOnceDaily();
         Runnable callback;
         Activity host;
         synchronized (SupportTickets.class) {
@@ -172,6 +181,62 @@ final class SupportTickets {
             pendingBlankHost = null;
         }
         if (callback != null && host != null && !host.isFinishing() && !host.isDestroyed()) host.runOnUiThread(callback);
+    }
+
+    /** 1.10.0：把主卡的昵称与头像登记到本机支持码（半周年 Q&A 等网页场景直接带出）。
+     * 每天最多同步一次；静默失败，不影响支持码与工单流程。 */
+    private static void syncSupportCodeProfileOnceDaily() {
+        Context app = appContext;
+        if (app == null) return;
+        SharedPreferences prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        long last = prefs.getLong("sc_profile_synced_at", 0);
+        if (System.currentTimeMillis() - last < 24L * 60 * 60 * 1000) return;
+        prefs.edit().putLong("sc_profile_synced_at", System.currentTimeMillis()).apply();
+        new Thread(() -> {
+            try {
+                List<MeQrProfile> profiles = new ProfileStore(app).load();
+                if (profiles.isEmpty()) return;
+                // 全部卡片（顺序即首页顺序，最多 8 张），Q&A 里用户自选身份
+                JSONArray cards = new JSONArray();
+                int limit = Math.min(profiles.size(), 8);
+                for (int i = 0; i < limit; i++) {
+                    MeQrProfile card = profiles.get(i);
+                    JSONObject entry = new JSONObject();
+                    String name = card.name == null ? "" : card.name.trim();
+                    if (!name.isEmpty()) entry.put("nickname", name);
+                    String avatar = supportProfileAvatarBase64(card.avatarPath);
+                    if (avatar != null) entry.put("avatar", avatar);
+                    cards.put(entry);
+                }
+                JSONObject body = new JSONObject()
+                        .put("device_id", deviceId(app))
+                        .put("profiles", cards);
+                request(BASE + "/api/support-code/profile", body, 4 << 20);
+            } catch (Exception ignored) {
+                // 静默：登记失败不影响任何功能
+            }
+        }, "support-code-profile").start();
+    }
+
+    /** 主卡头像压到 256px JPEG 后 base64；超限或失败返回 null。 */
+    private static String supportProfileAvatarBase64(String path) {
+        try {
+            if (path == null || path.isEmpty()) return null;
+            Bitmap source = BitmapFactory.decodeFile(path);
+            if (source == null) return null;
+            float scale = Math.min(256f / source.getWidth(), 256f / source.getHeight());
+            if (scale < 1f) {
+                source = Bitmap.createScaledBitmap(source,
+                        Math.max(1, Math.round(source.getWidth() * scale)),
+                        Math.max(1, Math.round(source.getHeight() * scale)), true);
+            }
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            source.compress(Bitmap.CompressFormat.JPEG, 82, out);
+            if (out.size() > 320 * 1024) return null;
+            return android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP);
+        } catch (Exception ignored) {
+            return null;
+        }
     }
 
     static void postMessage(Context context, String ticketId, String text, String requestId) throws Exception {
@@ -420,6 +485,15 @@ final class SupportTickets {
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(padding, padding / 2, padding, padding / 2);
 
+        android.widget.Button submitTicket = Ui.button(activity, i18n.t("ticketSubmit"));
+        submitTicket.setTextColor(Color.WHITE);
+        submitTicket.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        submitTicket.setBackground(Ui.tealButton(Math.max(1, padding / 2)));
+        LinearLayout.LayoutParams submitParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Math.max(padding * 2, Math.round(48 * activity.getResources().getDisplayMetrics().density)));
+        submitParams.setMargins(0, 0, 0, padding / 2);
+        content.addView(submitTicket, submitParams);
+
         TextView codeLabel = Ui.text(activity, i18n.t("ticketBlankCode"), Ui.MUTED, 12);
         content.addView(codeLabel);
         LinearLayout codeRow = new LinearLayout(activity);
@@ -481,6 +555,7 @@ final class SupportTickets {
                     JSONArray tickets = null;
                     try { tickets = fetchTickets(activity); } catch (Exception ignored) { }
                     JSONArray result = tickets;
+                    AppLog.event(activity, "ticket_list_refresh", result == null ? "failed" : "ok");
                     activity.runOnUiThread(() -> {
                         if (activity.isFinishing() || activity.isDestroyed() || dismissed[0] || !dialog.isShowing()) return;
                         rows.removeAllViews();
@@ -510,12 +585,345 @@ final class SupportTickets {
             }
         };
 
+        submitTicket.setOnClickListener(v -> showSubmitForm(activity, i18n, () -> {
+            updateCode.run();
+            refresh.run();
+        }));
+
         dialog.show();
         android.widget.Button refreshButton = dialog.getButton(AlertDialog.BUTTON_NEUTRAL);
         if (refreshButton != null) refreshButton.setOnClickListener(v -> refresh.run());
         updateCode.run();
         refreshBlankCode(activity, updateCode);
         refresh.run();
+    }
+
+    private static void showSubmitForm(Activity activity, I18n i18n, Runnable onSubmitted) {
+        int padding = Math.round(20 * activity.getResources().getDisplayMetrics().density);
+        LinearLayout content = new LinearLayout(activity);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(padding, padding / 2, padding, padding / 2);
+
+        EditText title = Ui.field(activity, i18n.t("ticketFormTitle"), "", false);
+        title.setFilters(new InputFilter[]{new InputFilter.LengthFilter(80)});
+        content.addView(title);
+
+        EditText description = Ui.field(activity, i18n.t("ticketFormDescription"), "", true);
+        description.setMinLines(4);
+        description.setFilters(new InputFilter[]{new InputFilter.LengthFilter(5000)});
+        content.addView(description);
+
+        EditText contact = Ui.field(activity, i18n.t("ticketFormContact"), "", false);
+        contact.setFilters(new InputFilter[]{new InputFilter.LengthFilter(120)});
+        content.addView(contact);
+
+        TextView evidenceLabel = Ui.boldText(activity, i18n.t("ticketFormEvidence"), Ui.TEXT, 14);
+        evidenceLabel.setPadding(0, padding / 2, 0, padding / 4);
+        content.addView(evidenceLabel);
+
+        LinearLayout evidenceRows = new LinearLayout(activity);
+        evidenceRows.setOrientation(LinearLayout.VERTICAL);
+        content.addView(evidenceRows);
+
+        List<SelectedAttachment> evidence = new ArrayList<>();
+        android.widget.Button addEvidence = Ui.button(activity, i18n.t("ticketFormAddEvidence"));
+        content.addView(addEvidence, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        // beta 构建：按公测约定自动附带日志与支持码；稳定版：用户手动选择
+        final android.widget.CheckBox[] attachLog = {null};
+        final android.widget.CheckBox[] attachCode = {null};
+        if (!BuildConfig.BETA_BUILD) {
+            attachLog[0] = new android.widget.CheckBox(activity);
+            attachLog[0].setText(i18n.t("ticketAttachLog"));
+            attachLog[0].setTextColor(Ui.TEXT);
+            attachLog[0].setTextSize(14);
+            content.addView(attachLog[0]);
+            attachCode[0] = new android.widget.CheckBox(activity);
+            attachCode[0].setText(i18n.t("ticketAttachCode"));
+            attachCode[0].setTextColor(Ui.TEXT);
+            attachCode[0].setTextSize(14);
+            content.addView(attachCode[0]);
+            TextView attachFooter = Ui.text(activity, i18n.t("ticketAttachFooter"), Ui.MUTED, 12);
+            attachFooter.setPadding(0, padding / 4, 0, padding / 2);
+            content.addView(attachFooter);
+        }
+
+        TextView hint = Ui.text(activity, i18n.t("ticketFormLogHint"), Ui.MUTED, 12);
+        hint.setPadding(0, padding / 2, 0, padding / 2);
+        if (BuildConfig.BETA_BUILD) content.addView(hint);
+
+        TextView error = Ui.text(activity, "", Color.rgb(179, 38, 30), 13);
+        content.addView(error);
+
+        ProgressBar progress = new ProgressBar(activity);
+        progress.setVisibility(View.GONE);
+        content.addView(progress);
+
+        ScrollView scroll = new ScrollView(activity);
+        scroll.addView(content);
+        AlertDialog dialog = new AlertDialog.Builder(Ui.dialogContext(activity))
+                .setTitle(i18n.t("ticketSubmit"))
+                .setView(scroll)
+                .setNegativeButton(i18n.t("cancel"), null)
+                .setPositiveButton(i18n.t("ticketSubmit"), null)
+                .create();
+        dialog.setCanceledOnTouchOutside(false);
+        MainActivity.handleDialogBack(dialog, () -> {
+            android.widget.Button cancel = dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
+            if (cancel != null && cancel.isEnabled()) cancel.performClick();
+        });
+
+        Runnable[] renderEvidence = new Runnable[1];
+        renderEvidence[0] = () -> {
+            evidenceRows.removeAllViews();
+            for (int index = 0; index < evidence.size(); index++) {
+                final int removeIndex = index;
+                SelectedAttachment item = evidence.get(index);
+                LinearLayout row = new LinearLayout(activity);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                TextView label = Ui.text(activity, attachmentLine(item.name, item.mime, item.size), Ui.TEXT, 13);
+                row.addView(label, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+                android.widget.Button remove = Ui.button(activity, "×");
+                remove.setContentDescription(i18n.t("removeImage"));
+                remove.setOnClickListener(v -> {
+                    evidence.remove(removeIndex);
+                    renderEvidence[0].run();
+                });
+                row.addView(remove, new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                evidenceRows.addView(row);
+            }
+            addEvidence.setEnabled(evidence.size() < MAX_EVIDENCE);
+        };
+        renderEvidence[0].run();
+
+        addEvidence.setOnClickListener(v -> {
+            if (evidence.size() >= MAX_EVIDENCE) {
+                Toast.makeText(activity, i18n.t("ticketFormEvidenceLimit"), Toast.LENGTH_SHORT).show();
+                return;
+            }
+            pickAttachment(activity, uri -> {
+                if (activity.isFinishing() || activity.isDestroyed() || !dialog.isShowing()) return;
+                if (uri == null) {
+                    Toast.makeText(activity, i18n.t("ticketAttachmentFailed"), Toast.LENGTH_LONG).show();
+                    return;
+                }
+                try {
+                    SelectedAttachment probed = probeAttachment(activity, uri);
+                    if (evidence.size() >= MAX_EVIDENCE) {
+                        Toast.makeText(activity, i18n.t("ticketFormEvidenceLimit"), Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    evidence.add(probed);
+                    renderEvidence[0].run();
+                } catch (TooLarge tooLarge) {
+                    Toast.makeText(activity, i18n.t("ticketAttachmentTooLarge"), Toast.LENGTH_LONG).show();
+                } catch (Exception failure) {
+                    Toast.makeText(activity, i18n.t("ticketAttachmentFailed"), Toast.LENGTH_LONG).show();
+                }
+            });
+        });
+
+        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String titleText = title.getText().toString().trim();
+            String descriptionText = description.getText().toString().trim();
+            String contactText = contact.getText().toString().trim();
+            if (titleText.isEmpty()) {
+                title.setError(i18n.t("ticketFormTitleRequired"));
+                return;
+            }
+            if (descriptionText.isEmpty()) {
+                description.setError(i18n.t("ticketFormDescriptionRequired"));
+                return;
+            }
+            String sentCode = cachedBlankCode(activity);
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);
+            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(false);
+            title.setEnabled(false);
+            description.setEnabled(false);
+            contact.setEnabled(false);
+            addEvidence.setEnabled(false);
+            progress.setVisibility(View.VISIBLE);
+            error.setText("");
+
+            new Thread(() -> {
+                JSONObject receipt = null;
+                String failure = null;
+                try {
+                    boolean includeLog = BuildConfig.BETA_BUILD || (attachLog[0] != null && attachLog[0].isChecked());
+                    boolean includeCode = BuildConfig.BETA_BUILD || (attachCode[0] != null && attachCode[0].isChecked());
+                    receipt = submitTicket(activity, titleText, descriptionText, contactText, evidence,
+                            includeLog, includeCode);
+                } catch (Exception exception) {
+                    failure = exception instanceof SubmitRateLimited
+                            ? i18n.t("ticketFormRateLimited") : i18n.t("ticketFormFailed");
+                }
+                JSONObject finalReceipt = receipt;
+                String finalFailure = failure;
+                activity.runOnUiThread(() -> {
+                    if (activity.isFinishing() || activity.isDestroyed() || !dialog.isShowing()) return;
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true);
+                    dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(true);
+                    title.setEnabled(true);
+                    description.setEnabled(true);
+                    contact.setEnabled(true);
+                    addEvidence.setEnabled(evidence.size() < MAX_EVIDENCE);
+                    progress.setVisibility(View.GONE);
+                    if (finalFailure != null) {
+                        AppLog.event(activity, "ticket_submit", "failed");
+                        error.setText(finalFailure);
+                        return;
+                    }
+                    AppLog.event(activity, "ticket_submit", "ok");
+                    String ticketId = finalReceipt.optString("ticket", finalReceipt.optString("ticket_id"));
+                    String code = finalReceipt.optString("support_code");
+                    String next = finalReceipt.optString("next_support_code");
+                    String shownCode = code.isEmpty() ? sentCode : code;
+                    blankCodeConsumed(activity, shownCode, next);
+                    dialog.dismiss();
+                    if (onSubmitted != null) onSubmitted.run();
+                    new AlertDialog.Builder(Ui.dialogContext(activity))
+                            .setTitle(i18n.t("ticketFormSubmitted"))
+                            .setMessage(i18n.tf("ticketFormSubmittedBody", ticketId, shownCode))
+                            .setPositiveButton(i18n.t("done"), null)
+                            .show();
+                });
+            }, "ticket-submit").start();
+        }));
+        dialog.show();
+    }
+
+    private static final class UploadPart {
+        final String field;
+        final String name;
+        final String mime;
+        final Uri uri;
+        final File file;
+        final long size;
+
+        UploadPart(String field, String name, String mime, Uri uri, File file, long size) {
+            this.field = field;
+            this.name = name;
+            this.mime = mime;
+            this.uri = uri;
+            this.file = file;
+            this.size = size;
+        }
+    }
+
+    private static JSONObject submitTicket(Context context, String title, String description,
+                                           String contact, List<SelectedAttachment> evidence,
+                                           boolean includeLog, boolean includeCode) throws Exception {
+        String boundary = "Boundary-" + UUID.randomUUID();
+        List<byte[]> fields = new ArrayList<>();
+        fields.add(multipartField(boundary, "device_id", deviceId(context)));
+        String code = includeCode ? cachedBlankCode(context) : "";
+        if (!code.isEmpty()) fields.add(multipartField(boundary, "support_code", code));
+        fields.add(multipartField(boundary, "title", title));
+        fields.add(multipartField(boundary, "description", description));
+        if (!contact.isEmpty()) fields.add(multipartField(boundary, "contact", contact));
+        fields.add(multipartField(boundary, "app_version", appVersion(context)));
+        fields.add(multipartField(boundary, "platform", "android"));
+
+        List<UploadPart> parts = new ArrayList<>();
+        List<File> temporaries = new ArrayList<>();
+        HttpURLConnection connection = null;
+        try {
+            for (SelectedAttachment attachment : evidence) {
+                long size = attachment.size;
+                File temporary = null;
+                if (size < 0) {
+                    temporary = File.createTempFile("meqr-evidence-", ".upload", context.getCacheDir());
+                    size = copyAttachment(context, attachment.uri, temporary);
+                    if (size <= 0 || size > MAX_ATTACHMENT_BYTES) throw new TooLarge();
+                    temporaries.add(temporary);
+                } else if (size <= 0 || size > MAX_ATTACHMENT_BYTES) {
+                    throw new TooLarge();
+                }
+                parts.add(new UploadPart("evidence", attachment.name, attachment.mime,
+                        temporary == null ? attachment.uri : null, temporary, size));
+            }
+            File logSnapshot = includeLog ? AppLog.snapshot(context) : null;
+            if (logSnapshot != null) {
+                long logSize = logSnapshot.length();
+                if (logSize > MAX_LOG_BYTES) throw new IllegalStateException("log_too_large");
+                temporaries.add(logSnapshot);
+                parts.add(new UploadPart("log", "meqr-log.txt", "text/plain",
+                        null, logSnapshot, logSize));
+            }
+
+            byte[] ending = ("--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8);
+            long overhead = ending.length;
+            for (byte[] field : fields) overhead += field.length;
+            for (UploadPart part : parts) {
+                overhead += multipartFileHeader(boundary, part).length + part.size + 2;
+            }
+
+            connection = (HttpURLConnection) new URL(BASE + "/api/tickets").openConnection();
+            connection.setConnectTimeout(15000);
+            connection.setReadTimeout(180000);
+            connection.setRequestMethod("POST");
+            connection.setDoOutput(true);
+            connection.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + boundary);
+            connection.setFixedLengthStreamingMode(overhead);
+            try (OutputStream output = connection.getOutputStream()) {
+                for (byte[] field : fields) output.write(field);
+                for (UploadPart part : parts) {
+                    output.write(multipartFileHeader(boundary, part));
+                    try (InputStream input = openUpload(context, part)) {
+                        byte[] buffer = new byte[64 * 1024];
+                        int count;
+                        while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+                    }
+                    output.write('\r');
+                    output.write('\n');
+                }
+                output.write(ending);
+            }
+            int status = connection.getResponseCode();
+            if (status == 429) throw new SubmitRateLimited();
+            if (status < 200 || status > 299) throw new IllegalStateException("HTTP " + status);
+            try (InputStream input = connection.getInputStream();
+                 ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+                byte[] buffer = new byte[1024];
+                int count;
+                while ((count = input.read(buffer)) != -1) {
+                    if (output.size() + count > 16384) throw new IllegalStateException("Response too large");
+                    output.write(buffer, 0, count);
+                }
+                return new JSONObject(output.toString("UTF-8"));
+            }
+        } finally {
+            if (connection != null) connection.disconnect();
+            for (File temporary : temporaries) {
+                if (temporary != null && !temporary.delete()) temporary.deleteOnExit();
+            }
+        }
+    }
+
+    private static byte[] multipartFileHeader(String boundary, UploadPart part) {
+        String name = part.name == null ? "file" : part.name.replaceAll("[^A-Za-z0-9._-]", "_");
+        return ("--" + boundary + "\r\n" +
+                "Content-Disposition: form-data; name=\"" + part.field + "\"; filename=\"" + name + "\"\r\n" +
+                "Content-Type: " + part.mime + "\r\n\r\n").getBytes(StandardCharsets.UTF_8);
+    }
+
+    private static InputStream openUpload(Context context, UploadPart part) throws Exception {
+        if (part.file != null) return new FileInputStream(part.file);
+        InputStream input = context.getContentResolver().openInputStream(part.uri);
+        if (input == null) throw new IllegalStateException("attachment_unreadable");
+        return input;
+    }
+
+    private static String appVersion(Context context) {
+        try {
+            String version = context.getPackageManager().getPackageInfo(context.getPackageName(), 0).versionName;
+            return version == null ? "" : version;
+        } catch (Exception ignored) {
+            return "";
+        }
     }
 
     private static View ticketRow(Activity activity, I18n i18n, JSONObject ticket) {

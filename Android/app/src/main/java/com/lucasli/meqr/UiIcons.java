@@ -23,9 +23,10 @@ final class UiIcons {
             case "✎": return android.R.drawable.ic_menu_edit;
             case "⚙": return android.R.drawable.ic_menu_manage;
             case "文": return android.R.drawable.ic_menu_set_as;
+            case "◐": return R.drawable.ic_theme;
             case "↻": return android.R.drawable.ic_popup_sync;
+            case "✉": return R.drawable.ic_mail;
             case "i": return android.R.drawable.ic_menu_info_details;
-            case "list": return android.R.drawable.ic_menu_agenda;
             case "QR": case "▦": return R.drawable.ic_qr_code;
             case "◎": case "◉": return android.R.drawable.ic_menu_myplaces;
             case "▤": return android.R.drawable.ic_menu_today;
@@ -65,7 +66,6 @@ final class UiIcons {
                     case "↑": label = "moveUp"; break;
                     case "↓": label = "moveDown"; break;
                     case "↗": label = "openLink"; break;
-                    case "list": label = "cardList"; break;
                     case "文": label = "language"; break;
                     case "✓": label = "done"; break;
                     case "✎": label = "edit"; break;
