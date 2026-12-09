@@ -6,11 +6,11 @@ struct CardTagColorEditor: View {
     @State private var isExpanded = false
     @State private var draggedColor: (tag: String, index: Int)?
     @State private var colorDragOffset: CGFloat = 0
-    @State private var colorRowHeights: [String: CGFloat] = [:]
-    @State private var hexDrafts: [String: String] = [:]
+    @State private var showTagLimit = false
+    @ScaledMetric(relativeTo: .caption) private var colorRowHeight: CGFloat = 36
 
     private var tags: [String] {
-        CardTagLimiter.tags(from: tagInput)
+        CardTagLimiter.tags(from: tagInput, overrides: colorOverrides)
     }
 
     var body: some View {
@@ -21,6 +21,9 @@ struct CardTagColorEditor: View {
                         tagColorRow(for: tag)
                     }
                 }
+            }
+            .alert(L.tagLimitReached, isPresented: $showTagLimit) {
+                Button(L.ok, role: .cancel) {}
             }
         }
     }
@@ -74,14 +77,14 @@ struct CardTagColorEditor: View {
             }
 
             if let pair = colorOverrides[CardTagColorPalette.normalized(tag)]?.pairing, pair.isValid {
-                Picker(L.tagPairType, selection: Binding(get: { pair.kind }, set: { kind in
+                Picker(pair.isDream ? L.tagDreamQuestion : L.tagPairType, selection: Binding(get: { pair.kind }, set: { kind in
                     let key = CardTagColorPalette.normalized(tag)
                     var value = colorOverrides[key]!
                     value.pairing?.kind = kind
                     colorOverrides[key] = value
                 })) {
-                    Text("CP").tag(CardTagPair.Kind.cp)
-                    Text("CB").tag(CardTagPair.Kind.cb)
+                    Text(pair.isDream ? L.tagDreamRomance : "CP").tag(CardTagPair.Kind.cp)
+                    Text(pair.isDream ? L.tagDreamPlatonic : "CB").tag(CardTagPair.Kind.cb)
                 }
                 .pickerStyle(.segmented)
                 .accessibilityIdentifier("tag-pair-kind-" + tag)
@@ -89,6 +92,49 @@ struct CardTagColorEditor: View {
                     .font(.caption.weight(textWeight(for: tag).fontWeight))
                     .padding(.horizontal, 10).padding(.vertical, 5)
                     .background { CardTagPairBackground(pair: pair) }
+                if let cnHex = pair.cnHex {
+                    HStack(spacing: 8) {
+                        Text(L.tagDreamCNColor)
+                        Spacer(minLength: 8)
+                        ColorPicker(L.tagDreamCNColor, selection: Binding {
+                            Color(hex: cnHex)
+                        } set: { color in
+                            if let hex = color.toHex() { setCNHex(hex, for: tag) }
+                        }, supportsOpacity: false)
+                        .labelsHidden()
+                        CardTagHexField(hex: cnHex, identifier: "tag-dream-cn-hex-" + tag) { hex in
+                            setCNHex(hex, for: tag)
+                        }
+                        .frame(minWidth: 78, maxWidth: 100)
+                        .frame(height: colorRowHeight)
+                    }
+                }
+                if let character = pair.dreamCharacterMember {
+                    let name = character.fullName
+                    let selected = tags.contains { CardTagIndex.selectionKey($0) == CardTagIndex.selectionKey(name) }
+                    Button(L.tagDreamAddCharacter, systemImage: "plus.circle") {
+                        guard let updated = CardTagPair.addDreamCharacter(tags: tags, overrides: colorOverrides, tag: tag) else {
+                            showTagLimit = tags.count >= CardTagLimiter.maxTags
+                            return
+                        }
+                        colorOverrides = updated.overrides
+                        tagInput = updated.tags.joined(separator: "\n")
+                        CardTagUsageStore.shared.record(name)
+                    }
+                    .buttonStyle(.borderless)
+                    .disabled(selected)
+                    .accessibilityIdentifier("tag-dream-add-character-" + tag)
+                }
+                Button(L.tagPairSplit, systemImage: "arrow.left.and.right") {
+                    guard let split = CardTagPair.split(tags: tags, overrides: colorOverrides, tag: tag) else {
+                        showTagLimit = true
+                        return
+                    }
+                    colorOverrides = split.overrides
+                    tagInput = split.tags.joined(separator: "\n")
+                }
+                .buttonStyle(.borderless)
+                .accessibilityIdentifier("tag-pair-split-" + tag)
             } else {
                 Picker(L.tagAppearance, selection: appearanceBinding(for: tag)) {
                     Text(L.tagFilled).tag(CardTagColorOverride.Appearance.filled)
@@ -129,9 +175,9 @@ struct CardTagColorEditor: View {
                     draggedColor = (tag, index); colorDragOffset = offset
                 }, onEnd: { offset in
                     if let offset {
-                            let step = (colorRowHeights["\(tag):\(index)"] ?? 36) + 8
-                            let target = min(hexes.count - 1, max(0, index + Int((offset / step).rounded())))
-                            moveColor(for: tag, from: index, to: target)
+                        let step = colorRowHeight + 8
+                        let target = min(hexes.count - 1, max(0, index + Int((offset / step).rounded())))
+                        moveColor(for: tag, from: index, to: target)
                     }
                     draggedColor = nil; colorDragOffset = 0
                 })
@@ -143,25 +189,21 @@ struct CardTagColorEditor: View {
                 Text("\(index + 1)").font(.caption.monospacedDigit()).foregroundStyle(.secondary).frame(width: 12)
                 ColorPicker("\(L.tagColor) \(index + 1)", selection: customColorBinding(for: tag, index: index), supportsOpacity: false)
                     .labelsHidden().frame(width: 32)
-                TextField(L.tagHex, text: hexBinding(for: tag, index: index))
-                    .font(.system(.caption, design: .monospaced)).frame(minWidth: 78)
-                    .textInputAutocapitalization(.characters).autocorrectionDisabled()
-                    .accessibilityIdentifier("tag-hex-\(index)")
+                    .accessibilityIdentifier("tag-color-picker-\(index)")
+                CardTagHexField(hex: hexes[index], identifier: "tag-hex-\(index)") { hex in
+                    setCustomHex(hex, for: tag, at: index)
+                }
+                    .frame(minWidth: 78)
+                    .frame(height: colorRowHeight)
                 if hexes.count > 1 {
                     Button { removeCustomColor(for: tag, at: index) } label: {
                         Image(systemName: "minus.circle").foregroundStyle(.secondary).frame(width: 28, height: 36)
                     }.buttonStyle(.plain).accessibilityLabel(L.removeColor)
                 }
             }
-            .frame(minHeight: 36)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
-                colorRowHeights["\(tag):\(index)"] = height
-            }
+            .frame(height: colorRowHeight)
             .offset(y: draggedColor?.tag == tag && draggedColor?.index == index ? colorDragOffset : 0)
             .zIndex(draggedColor?.tag == tag && draggedColor?.index == index ? 1 : 0)
-            if let draft = hexDrafts["\(tag):\(index)"], CardTagColorPalette.normalizedHex(draft) == nil {
-                Text(L.tagInvalidHex).font(.caption).foregroundStyle(.red)
-            }
         }
 
         if hexes.count < CardTagColorPalette.maxCustomColors {
@@ -178,22 +220,10 @@ struct CardTagColorEditor: View {
                     Button(target) {
                         let key = CardTagColorPalette.normalized(target)
                         storeOverride(CardTagColorOverride(mode: .custom, hexes: hexes, textWeight: colorOverrides[key]?.textWeight), key: key)
-                        hexDrafts = [:]
                     }
                 }
             } label: { Label(L.tagCopyPalette, systemImage: "doc.on.doc") }
         }
-    }
-
-    private func hexBinding(for tag: String, index: Int) -> Binding<String> {
-        let key = "\(tag):\(index)"
-        return Binding(get: {
-            let colors = customHexes(for: tag)
-            return hexDrafts[key] ?? (colors.indices.contains(index) ? colors[index] : "")
-        }, set: { value in
-            hexDrafts[key] = value
-            if let hex = CardTagColorPalette.normalizedHex(value) { setCustomHex(hex, for: tag, at: index) }
-        })
     }
 
     private func moveColor(for tag: String, from: Int, to: Int) {
@@ -202,7 +232,6 @@ struct CardTagColorEditor: View {
         colors.insert(colors.remove(at: from), at: to)
         let key = CardTagColorPalette.normalized(tag)
         storeOverride(CardTagColorOverride(mode: .custom, hexes: colors, textWeight: colorOverrides[key]?.textWeight), key: key)
-        hexDrafts = [:]
     }
 
     private func appearanceBinding(for tag: String) -> Binding<CardTagColorOverride.Appearance> {
@@ -234,10 +263,18 @@ struct CardTagColorEditor: View {
             return Color(hex: hex)
         } set: { newColor in
             if let hex = newColor.toHex() {
-                hexDrafts.removeValue(forKey: "\(tag):\(index)")
                 setCustomHex(hex, for: tag, at: index)
             }
         }
+    }
+
+    private func setCNHex(_ hex: String, for tag: String) {
+        let key = CardTagColorPalette.normalized(tag)
+        guard var value = colorOverrides[key], var pair = value.pairing,
+              let current = pair.cnHex, current != hex else { return }
+        pair.setCNHex(hex)
+        value.pairing = pair
+        colorOverrides[key] = value
     }
 
     private func customHexes(for tag: String) -> [String] {
@@ -262,7 +299,7 @@ struct CardTagColorEditor: View {
         while hexes.count <= index, hexes.count < CardTagColorPalette.maxCustomColors {
             hexes.append(CardTagColorPalette.fallbackHex)
         }
-        guard hexes.indices.contains(index) else { return }
+        guard hexes.indices.contains(index), hexes[index] != hex else { return }
         hexes[index] = hex
         storeOverride(CardTagColorOverride(mode: .custom, hexes: Array(hexes.prefix(CardTagColorPalette.maxCustomColors)), textWeight: colorOverrides[key]?.textWeight), key: key)
     }
@@ -280,7 +317,6 @@ struct CardTagColorEditor: View {
         var hexes = customHexes(for: tag)
         guard hexes.count > 1, hexes.indices.contains(index) else { return }
         hexes.remove(at: index)
-        hexDrafts = [:]
         storeOverride(CardTagColorOverride(mode: .custom, hexes: hexes, textWeight: colorOverrides[key]?.textWeight), key: key)
     }
 
@@ -308,6 +344,42 @@ struct CardTagColorEditor: View {
         } else {
             Capsule()
                 .fill(Color(hex: style.leadingHex))
+        }
+    }
+}
+
+private struct CardTagHexField: View {
+    let hex: String
+    let identifier: String
+    var onChange: (String) -> Void
+    @State private var draft: String?
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        let invalidHex = draft.map { CardTagColorPalette.normalizedHex($0) == nil } ?? false
+        TextField(L.tagHex, text: Binding {
+            draft ?? hex
+        } set: { value in
+            draft = value
+            if let color = CardTagColorPalette.normalizedHex(value), color != hex { onChange(color) }
+        })
+        .focused($isFocused)
+        .font(.system(.caption, design: .monospaced))
+        .keyboardType(.asciiCapable)
+        .textInputAutocapitalization(.characters)
+        .autocorrectionDisabled()
+        .accessibilityIdentifier(identifier)
+        .accessibilityHint(L.tagInvalidHex)
+        .overlay(alignment: .bottom) {
+            Capsule().fill(invalidHex ? Color.red : Color.clear).frame(height: 1)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+        .onChange(of: hex) { _, value in
+            if let draft, CardTagColorPalette.normalizedHex(draft) != value { self.draft = nil }
+        }
+        .onChange(of: isFocused) { _, focused in
+            if !focused { draft = nil }
         }
     }
 }
@@ -358,9 +430,10 @@ struct CardTagInputView: View {
     @State private var showingCatalog = false
     @State private var showingInfo = false
     @State private var pendingPair: [String]?
+    @State private var rejectedTagInput = false
 
     private var tags: [String] {
-        CardTagLimiter.tags(from: text)
+        CardTagLimiter.tags(from: text, overrides: colorOverrides)
     }
 
     var body: some View {
@@ -372,8 +445,16 @@ struct CardTagInputView: View {
                 .padding(.vertical, 2)
             }
 
-            if tags.filter({ CardTagPair.character($0) != nil }).count >= 2 {
+            if CardTagPair.hasEligiblePair(tags) {
                 Text(L.tagPairHint).font(.caption).foregroundStyle(.secondary)
+            }
+            if tags.contains(where: { target in
+                tags.contains { source in
+                    CardTagPair.dreamCharacter(source, target) != nil
+                        && CardTagPair.canCombine(source, target, overrides: colorOverrides)
+                }
+            }) {
+                Text(L.tagDreamHint).font(.caption).foregroundStyle(.secondary)
             }
             HStack(spacing: 8) {
                 TextField(L.tagInputHint, text: $draft)
@@ -471,11 +552,22 @@ struct CardTagInputView: View {
             CardTagCatalogBrowser(text: $text, colorOverrides: colorOverrides)
         }
         .sheet(isPresented: $showingInfo) { CardTagCatalogInfoView() }
-        .alert(L.tagPairType, isPresented: Binding(get: { pendingPair != nil }, set: { if !$0 { pendingPair = nil } })) {
-            Button("CP") { combinePendingPair(kind: .cp) }
-            Button("CB") { combinePendingPair(kind: .cb) }
+        .alert(L.tagSensitiveInput, isPresented: $rejectedTagInput) {
+            Button(L.ok, role: .cancel) {}
+        }
+        .alert(isPendingDream ? L.tagDreamQuestion : L.tagPairType,
+               isPresented: Binding(get: { pendingPair != nil }, set: { if !$0 { pendingPair = nil } })) {
+            Button(isPendingDream ? L.tagDreamRomance : "CP") { combinePendingPair(kind: .cp) }
+            Button(isPendingDream ? L.tagDreamPlatonic : "CB") { combinePendingPair(kind: .cb) }
             Button(L.cancel, role: .cancel) { pendingPair = nil }
-        } message: { Text(L.tagPairChoice) }
+        } message: {
+            if !isPendingDream { Text(L.tagPairChoice) }
+        }
+    }
+
+    private var isPendingDream: Bool {
+        guard let pendingPair else { return false }
+        return CardTagPair.dreamCharacter(pendingPair[0], pendingPair[1]) != nil
     }
 
     private func combinePendingPair(kind: CardTagPair.Kind) {
@@ -515,6 +607,11 @@ struct CardTagInputView: View {
         var seen = Set(nextTags.map(CardTagIndex.selectionKey))
 
         for rawTag in rawTags {
+            if RemoteTagCatalogSnapshot.entry(matchingNormalizedKey: CardTagIndex.normalizedKey(rawTag)) == nil,
+               CardTagPair.isSensitiveCN(rawTag) {
+                rejectedTagInput = true
+                continue
+            }
             let tag = CardTagLimiter.normalizedTag(rawTag)
             guard !tag.isEmpty else { continue }
             let key = CardTagIndex.selectionKey(tag)
@@ -631,27 +728,33 @@ struct CardTagFlowLayout: Layout {
 struct CardTagPairLabel: View {
     let pair: CardTagPair
     var body: some View {
+        let ink = pair.textHexes.map { Color(hex: $0) }
         HStack(spacing: 1) {
-            Text(pair.members[0].displayName).foregroundStyle(ink(at: 0))
-            Text("&").foregroundStyle(pair.kind == .cp ? Color.white : Color.gray)
-            Text(pair.members[1].displayName).foregroundStyle(ink(at: 1))
+            Text(pair.isDream ? pair.members[0].fullName : pair.members[0].displayName).foregroundStyle(ink[0])
+            Text("&").foregroundStyle(pair.kind == .cp ? Color.white : Color(hex: "#707070"))
+            Text(pair.isDream ? pair.members[1].fullName : pair.members[1].displayName).foregroundStyle(ink[1])
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(pair.displayName + " " + pair.kind.rawValue)
+        .accessibilityLabel(pair.displayName + " " + pair.kindLabel)
     }
-    private func ink(at index: Int) -> Color {
-        pair.kind == .cp ? .white : Color(hex: pair.colors[index])
+}
+
+extension CardTagPair {
+    var kindLabel: String {
+        guard isDream else { return kind.rawValue }
+        return kind == .cp ? L.tagDreamRomance : L.tagDreamPlatonic
     }
 }
 
 struct CardTagPairBackground: View {
     let pair: CardTagPair
     private var gradient: LinearGradient {
-        LinearGradient(stops: [
-            .init(color: Color(hex: pair.colors[0]), location: 0),
-            .init(color: Color(hex: pair.colors[0]), location: 0.5),
-            .init(color: Color(hex: pair.colors[1]), location: 0.5),
-            .init(color: Color(hex: pair.colors[1]), location: 1),
+        let colors = pair.backgroundHexes.map { Color(hex: $0) }
+        return LinearGradient(stops: [
+            .init(color: colors[0], location: 0),
+            .init(color: colors[0], location: 0.5),
+            .init(color: colors[1], location: 0.5),
+            .init(color: colors[1], location: 1),
         ], startPoint: .leading, endPoint: .trailing)
     }
     var body: some View {

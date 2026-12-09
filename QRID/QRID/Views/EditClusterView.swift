@@ -98,7 +98,7 @@ struct EditClusterView: View {
                 clusterInfoSection
                 CardTagColorEditor(tagInput: $tagInput, colorOverrides: $tagColorOverrides)
                 templateSection
-                CardDecorationEditor(cluster: decorationPreview, sourceClusterID: cluster.id, decorations: $cardDecorations, importing: $importingDecoration)
+                CardDecorationEditor(cluster: decorationPreview, sourceClusterID: cluster.id, persistedCluster: cluster, decorations: $cardDecorations, importing: $importingDecoration)
                 appearanceSection
                 widgetSection
                 backgroundImageSection
@@ -535,7 +535,7 @@ struct EditClusterView: View {
             templateStyleRawValue: templateStyle.rawValue,
             rhodesBannerImageData: rhodesBannerImage?.pngData(),
             passSubtitle: passSubtitle, tagListRawValue: tagInput,
-            tagColorOverridesRawValue: CardTagColorPalette.rawValue(from: tagColorOverrides, tags: CardTagLimiter.tags(from: tagInput)),
+            tagColorOverridesRawValue: CardTagColorPalette.rawValue(from: tagColorOverrides, tags: CardTagLimiter.tags(from: tagInput, overrides: tagColorOverrides)),
             cornerRadius: cornerRadius, cardOpacity: cardOpacity,
             cardGlassEnabled: cardGlassEnabled, cardGlassStrength: cardGlassStrength
         )
@@ -610,7 +610,7 @@ struct EditClusterView: View {
         cluster.qrColorHex = qrColor.toHex() ?? "#000000"
         cluster.templateStyle = templateStyle
         cluster.passSubtitle = HalfWidthLimiter.limited(passSubtitle, maxUnits: 20, flattenNewlines: true)
-        cluster.setTags(CardTagLimiter.tags(from: tagInput), overrides: tagColorOverrides)
+        cluster.setTags(CardTagLimiter.tags(from: tagInput, overrides: tagColorOverrides), overrides: tagColorOverrides)
         cluster.cornerRadius = cornerRadius
         cluster.cardOpacity = cardOpacity
         cluster.cardGlassEnabled = cardGlassEnabled

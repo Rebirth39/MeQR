@@ -141,6 +141,76 @@ final class LayoutTests: XCTestCase {
         XCTAssertTrue(state.label.contains("星乃一歌:filled:2"))
         XCTAssertTrue(state.label.contains("世界计划:white:6"))
     }
+    func testDreamTagInputAndRelationship() {
+        let app = XCUIApplication(); app.launchArguments = ["chinese", "dream"]; app.launch()
+        let character = app.staticTexts["tag-label-高松灯"]
+        XCTAssertTrue(character.waitForExistence(timeout: 6))
+        let field = app.textFields.firstMatch
+        field.tap()
+        field.typeText("heilhitler\n")
+        XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 4))
+        app.alerts.buttons.firstMatch.tap()
+        XCTAssertFalse(app.staticTexts["tag-label-heilhitler"].exists)
+        field.tap()
+        field.typeText("My CN\n")
+        let cn = app.staticTexts["tag-label-My CN"]
+        XCTAssertTrue(cn.waitForExistence(timeout: 4))
+        cn.press(forDuration: 0.8, thenDragTo: character, withVelocity: .slow, thenHoldForDuration: 0.4)
+        let alert = app.alerts["请问您和角色的关系是？"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 4))
+        XCTAssertTrue(alert.buttons["爱情向"].exists)
+        alert.buttons["友情·亲情向"].tap()
+        let combined = app.staticTexts["tag-label-My CN&高松灯"]
+        XCTAssertTrue(combined.waitForExistence(timeout: 4))
+        XCTAssertTrue(combined.label.contains("友情·亲情向"))
+    }
+
+    func testDreamTagColorAndSplit() {
+        let app = XCUIApplication(); app.launchArguments = ["chinese", "dream"]; app.launch()
+        let character = app.staticTexts["tag-label-高松灯"]
+        XCTAssertTrue(character.waitForExistence(timeout: 6))
+        let input = app.textFields.firstMatch
+        input.tap(); input.typeText("My CN\n")
+        let cn = app.staticTexts["tag-label-My CN"]
+        XCTAssertTrue(cn.waitForExistence(timeout: 4))
+        cn.press(forDuration: 0.8, thenDragTo: character, withVelocity: .slow, thenHoldForDuration: 0.4)
+        let relation = app.alerts["请问您和角色的关系是？"]
+        XCTAssertTrue(relation.waitForExistence(timeout: 4))
+        relation.buttons["友情·亲情向"].tap()
+        app.buttons["标签颜色"].tap()
+        let hex = app.textFields["tag-dream-cn-hex-My CN&高松灯"]
+        XCTAssertTrue(hex.waitForExistence(timeout: 4))
+        if !hex.isHittable { app.swipeUp() }
+        hex.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
+        hex.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 7) + "#F0F7FB")
+        XCTAssertEqual(hex.value as? String, "#F0F7FB")
+        let add = app.buttons["tag-dream-add-character-My CN&高松灯"]
+        if !add.isHittable { app.swipeUp() }
+        add.tap()
+        XCTAssertFalse(add.isEnabled)
+        XCTAssertTrue(app.buttons["tag-weight-高松灯"].waitForExistence(timeout: 4))
+        let split = app.buttons["tag-pair-split-My CN&高松灯"]
+        if !split.isHittable { app.swipeUp() }
+        split.tap()
+        XCTAssertTrue(app.buttons["tag-weight-My CN"].waitForExistence(timeout: 4))
+        XCTAssertFalse(app.buttons["tag-pair-split-My CN&高松灯"].exists)
+        XCTAssertTrue(app.textFields.matching(NSPredicate(format: "value == %@", "#F0F7FB")).firstMatch.exists)
+    }
+
+    func testPairableTagsReorderAtEdge() {
+        let app = XCUIApplication(); app.launchArguments = ["chinese", "pairs"]; app.launch()
+        let source = app.staticTexts["tag-label-星乃一歌"]
+        let target = app.collectionViews["selected-tags"].cells["tag-chip-天马咲希"]
+        XCTAssertTrue(source.waitForExistence(timeout: 6))
+        XCTAssertTrue(target.exists)
+        let rightEdge = target.coordinate(withNormalizedOffset: CGVector(dx: 0.99, dy: 0.5))
+        source.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.8, thenDragTo: rightEdge, withVelocity: .slow, thenHoldForDuration: 0.3)
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        XCTAssertEqual(app.staticTexts["pair-state"].label.components(separatedBy: "\n").prefix(2),
+                       ["天马咲希", "星乃一歌"].prefix(2))
+    }
+
     func testOtherIPStaysSeparate() {
         let app = XCUIApplication(); app.launchArguments = ["chinese", "pairs"]; app.launch()
         let first = app.staticTexts["tag-label-星乃一歌"]
@@ -149,6 +219,7 @@ final class LayoutTests: XCTestCase {
         first.press(forDuration: 0.8, thenDragTo: other)
         XCTAssertFalse(app.alerts.firstMatch.exists)
         XCTAssertTrue(first.exists); XCTAssertTrue(other.exists)
+        XCTAssertNotEqual(app.staticTexts["pair-state"].label.components(separatedBy: "\n").first, "星乃一歌")
         capture("other-ip-reorder")
     }
 
@@ -162,6 +233,47 @@ final class LayoutTests: XCTestCase {
         try? XCUIScreen.main.screenshot().pngRepresentation.write(to: directory.appendingPathComponent(name + ".png"))
         try? XCUIApplication().debugDescription.write(to: directory.appendingPathComponent(name + ".txt"), atomically: true, encoding: .utf8)
     }
+    func testIncompleteHexKeepsColorRowsInPlace() {
+        let app = XCUIApplication(); app.launchArguments = ["hex-edit", "narrow"]; app.launch()
+        app.buttons["Tag Colors"].tap()
+        let first = app.textFields["tag-hex-0"]
+        let second = app.textFields["tag-hex-1"]
+        let firstHandle = app.images["tag-color-handle-My Custom Tag-0"]
+        let secondHandle = app.images["tag-color-handle-My Custom Tag-1"]
+        XCTAssertTrue(first.waitForExistence(timeout: 4))
+        first.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        first.typeText(" " + XCUIKeyboardKey.delete.rawValue)
+        XCTAssertEqual(first.value as? String, "#123456")
+        let rowSpacing = secondHandle.frame.midY - firstHandle.frame.midY
+        first.typeText(XCUIKeyboardKey.delete.rawValue)
+        XCTAssertEqual(first.value as? String, "#12345")
+        XCTAssertEqual(secondHandle.frame.midY - firstHandle.frame.midY, rowSpacing, accuracy: 1)
+        first.typeText("A")
+        XCTAssertEqual(first.value as? String, "#12345A")
+        XCTAssertEqual(second.value as? String, "#ABCDEF")
+        XCTAssertEqual(secondHandle.frame.midY - firstHandle.frame.midY, rowSpacing, accuracy: 1)
+    }
+
+    func testSystemColorPickerKeepsExactHex() {
+        let app = XCUIApplication(); app.launchArguments = ["hex-edit", "narrow"]; app.launch()
+        app.buttons["Tag Colors"].tap()
+        let inlineHex = app.textFields["tag-hex-0"]
+        XCTAssertTrue(inlineHex.waitForExistence(timeout: 4))
+        let swatch = app.descendants(matching: .any)["tag-color-picker-0"].firstMatch
+        XCTAssertTrue(swatch.exists)
+        swatch.tap()
+        let sliders = app.buttons["Sliders"]
+        XCTAssertTrue(sliders.waitForExistence(timeout: 4))
+        sliders.tap()
+        let pickerHex = app.textFields.matching(NSPredicate(format: "value == %@", "123456")).firstMatch
+        XCTAssertTrue(pickerHex.waitForExistence(timeout: 4))
+        pickerHex.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
+        pickerHex.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 6) + "F0F7FB\n")
+        XCTAssertTrue(app.textFields.matching(NSPredicate(format: "value == %@", "F0F7FB")).firstMatch.waitForExistence(timeout: 4))
+        app.buttons["close"].firstMatch.tap()
+        XCTAssertEqual(inlineHex.value as? String, "#F0F7FB")
+    }
+
     func testCustomPaletteNarrow() {
         let app = XCUIApplication(); app.launchArguments = ["narrow"]; app.launch()
         XCTAssertTrue(app.staticTexts["Storage passed"].waitForExistence(timeout: 10))

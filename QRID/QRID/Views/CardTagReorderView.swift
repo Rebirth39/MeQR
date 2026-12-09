@@ -94,10 +94,13 @@ struct CardTagReorderView: UIViewRepresentable {
 
     final class Coordinator: NSObject, UICollectionViewDataSource, UICollectionViewDelegateFlowLayout,
                              UICollectionViewDragDelegate, UICollectionViewDropDelegate {
-        private static let pairDropEdgeFraction: CGFloat = 0.15
+        private static let pairDropEdgeFraction: CGFloat = 0.1
+        private static let pairDropMaxEdge: CGFloat = 8
+        private static let pairDropTolerance: CGFloat = 3
         var parent: CardTagReorderView
         var renderedPalette: [[String]] = []
         var font = tagFont
+        private var highlightedPairTarget: String?
         static var tagFont: UIFont {
             .systemFont(ofSize: UIFont.preferredFont(forTextStyle: .caption1).pointSize, weight: .semibold)
         }
@@ -141,6 +144,7 @@ struct CardTagReorderView: UIViewRepresentable {
         func collectionView(_ collectionView: UICollectionView, itemsForBeginning session: UIDragSession,
                             at indexPath: IndexPath) -> [UIDragItem] {
             guard parent.tags.count > 1 else { return [] }
+            updatePairHighlight(nil, in: collectionView)
             let tag = parent.tags[indexPath.item]
             let item = UIDragItem(itemProvider: NSItemProvider(object: tag as NSString))
             item.localObject = tag
@@ -168,27 +172,32 @@ struct CardTagReorderView: UIViewRepresentable {
                 return UICollectionViewDropProposal(operation: .forbidden)
             }
             let target = combineTarget(in: collectionView, session: session)
-            for cell in collectionView.visibleCells {
-                let highlighted = target.map { collectionView.indexPath(for: cell) == $0 } ?? false
-                cell.layer.borderWidth = highlighted ? 2 : 0
-                cell.layer.borderColor = UIColor.tintColor.cgColor
-                cell.layer.cornerRadius = cell.bounds.height / 2
-            }
-            return UICollectionViewDropProposal(operation: .move, intent: .insertAtDestinationIndexPath)
+            updatePairHighlight(target, in: collectionView)
+            return UICollectionViewDropProposal(
+                operation: .move,
+                intent: target == nil ? .insertAtDestinationIndexPath : .unspecified
+            )
         }
 
         func collectionView(_ collectionView: UICollectionView, performDropWith coordinator: UICollectionViewDropCoordinator) {
-            guard let item = coordinator.items.first, let source = item.sourceIndexPath,
+            let pairTarget = highlightedPairTarget
+                ?? combineTarget(in: collectionView, session: coordinator.session).map { parent.tags[$0.item] }
+            updatePairHighlight(nil, in: collectionView)
+            guard let item = coordinator.items.first,
                   let tag = item.dragItem.localObject as? String,
-                  parent.tags.indices.contains(source.item), parent.tags[source.item] == tag else { return }
-            if let target = combineTarget(in: collectionView, session: coordinator.session) {
-                let other = parent.tags[target.item]
-                coordinator.drop(item.dragItem, toItemAt: target)
-                for cell in collectionView.visibleCells { cell.layer.borderWidth = 0 }
-                parent.onCombine?(tag, other)
+                  let sourceIndex = parent.tags.firstIndex(of: tag) else { return }
+            let source = IndexPath(item: sourceIndex, section: 0)
+            if let pairTarget {
+                guard let targetIndex = parent.tags.firstIndex(of: pairTarget),
+                      let onCombine = parent.onCombine,
+                      CardTagPair.canCombine(tag, pairTarget, overrides: parent.colorOverrides) else { return }
+                coordinator.drop(item.dragItem, toItemAt: IndexPath(item: targetIndex, section: 0))
+                onCombine(tag, pairTarget)
                 return
             }
-            let destination = IndexPath(item: min(coordinator.destinationIndexPath?.item ?? parent.tags.count - 1,
+            let targetIndex = coordinator.destinationIndexPath
+                ?? collectionView.indexPathForItem(at: coordinator.session.location(in: collectionView))
+            let destination = IndexPath(item: min(targetIndex?.item ?? parent.tags.count - 1,
                                                    parent.tags.count - 1), section: 0)
             var reordered = parent.tags
             reordered.remove(at: source.item)
@@ -204,19 +213,47 @@ struct CardTagReorderView: UIViewRepresentable {
             parent.onReorder(reordered)
         }
 
+        func collectionView(_ collectionView: UICollectionView, dropSessionDidExit session: UIDropSession) {
+            updatePairHighlight(nil, in: collectionView)
+        }
+
         func collectionView(_ collectionView: UICollectionView, dropSessionDidEnd session: UIDropSession) {
-            for cell in collectionView.visibleCells { cell.layer.borderWidth = 0 }
+            updatePairHighlight(nil, in: collectionView)
+        }
+
+        private func updatePairHighlight(_ target: IndexPath?, in collection: UICollectionView) {
+            highlightedPairTarget = target.map { parent.tags[$0.item] }
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            for cell in collection.visibleCells {
+                cell.layer.cornerRadius = cell.bounds.height / 2
+                cell.layer.borderColor = UIColor.systemBlue.cgColor
+                cell.layer.borderWidth = target != nil && collection.indexPath(for: cell) == target ? 2 : 0
+            }
+            CATransaction.commit()
         }
 
         private func combineTarget(in collection: UICollectionView, session: UIDropSession) -> IndexPath? {
             guard parent.onCombine != nil,
-                  let dragged = session.items.first?.localObject as? String,
-                  let index = collection.indexPathForItem(at: session.location(in: collection)),
-                  parent.tags.indices.contains(index.item),
-                  let cell = collection.cellForItem(at: index),
-                  cell.frame.insetBy(dx: cell.frame.width * Self.pairDropEdgeFraction, dy: 0).contains(session.location(in: collection)),
-                  CardTagPair.make(dragged, parent.tags[index.item], kind: .cp) != nil else { return nil }
+                  let dragged = session.items.first?.localObject as? String else { return nil }
+            let point = session.location(in: collection)
+            if let index = collection.indexPathForItem(at: point), parent.tags.indices.contains(index.item),
+               let cell = collection.cellForItem(at: index),
+               pairDropArea(in: cell.frame).contains(point),
+               CardTagPair.canCombine(dragged, parent.tags[index.item], overrides: parent.colorOverrides) {
+                return index
+            }
+            guard let highlightedPairTarget,
+                  let item = parent.tags.firstIndex(of: highlightedPairTarget) else { return nil }
+            let index = IndexPath(item: item, section: 0)
+            guard let cell = collection.cellForItem(at: index),
+                  pairDropArea(in: cell.frame).insetBy(dx: -Self.pairDropTolerance, dy: -Self.pairDropTolerance).contains(point),
+                  CardTagPair.canCombine(dragged, highlightedPairTarget, overrides: parent.colorOverrides) else { return nil }
             return index
+        }
+
+        private func pairDropArea(in frame: CGRect) -> CGRect {
+            frame.insetBy(dx: min(frame.width * Self.pairDropEdgeFraction, Self.pairDropMaxEdge), dy: 0)
         }
 
         private func move(_ tag: String, by offset: Int) -> Bool {
@@ -263,12 +300,13 @@ struct CardTagReorderView: UIViewRepresentable {
             label.attributedText = nil
             if let pair = style.pairing {
                 let attributed = NSMutableAttributedString()
+                let textColors = pair.textHexes.map { UIColor(Color(hex: $0)) }
                 for (index, member) in pair.members.enumerated() {
-                    if index > 0 { attributed.append(NSAttributedString(string: "&", attributes: [.foregroundColor: pair.kind == .cp ? UIColor.white : UIColor.gray])) }
-                    attributed.append(NSAttributedString(string: member.displayName, attributes: [.foregroundColor: pair.kind == .cp ? UIColor.white : UIColor(Color(hex: pair.colors[index]))]))
+                    if index > 0 { attributed.append(NSAttributedString(string: "&", attributes: [.foregroundColor: pair.kind == .cp ? UIColor.white : UIColor(Color(hex: "#707070"))])) }
+                    attributed.append(NSAttributedString(string: pair.isDream ? member.fullName : member.displayName, attributes: [.foregroundColor: textColors[index]]))
                 }
                 label.attributedText = attributed
-                label.accessibilityLabel = tag + " " + pair.kind.rawValue
+                label.accessibilityLabel = tag + " " + pair.kindLabel
             } else {
                 label.text = tag
                 label.accessibilityLabel = tag
@@ -290,7 +328,7 @@ struct CardTagReorderView: UIViewRepresentable {
             removeButton.accessibilityLabel = "\(L.delete) \(tag)"
             removeButton.accessibilityIdentifier = "tag-remove-" + tag
             accessibilityIdentifier = "tag-chip-" + tag
-            let colors = outlinedTag && style.pairing == nil ? style.whiteOutlineHexes : style.segmentHexes
+            let colors = style.pairing?.backgroundHexes ?? (outlinedTag ? style.whiteOutlineHexes : style.segmentHexes)
             let cgColors: [CGColor] = colors.flatMap { hex -> [CGColor] in
                 let color = UIColor(Color(hex: hex)).withAlphaComponent(style.pairing == nil && !outlinedTag ? 0.86 : 1).cgColor
                 return [color, color]

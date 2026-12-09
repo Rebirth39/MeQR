@@ -224,7 +224,7 @@ final class QRCluster {
 
     var tags: [String] {
         if let references = CardTagReference.decode(tagReferencesRawValue) { return references.map(\.displayName) }
-        return CardTagLimiter.tags(from: tagListRawValue ?? "")
+        return CardTagLimiter.tags(from: tagListRawValue ?? "", overrides: CardTagColorPalette.overrides(from: tagColorOverridesRawValue))
     }
 
     var tagColorOverrides: [String: CardTagColorOverride] {
@@ -267,17 +267,20 @@ enum CardTagLimiter {
     static let maxTags = 15
     static let maxHalfWidthUnits = 20
 
-    static func normalizedRawValue(_ value: String) -> String {
-        tags(from: value).joined(separator: "\n")
+    static func normalizedRawValue(_ value: String, overrides: [String: CardTagColorOverride] = [:]) -> String {
+        tags(from: value, overrides: overrides).joined(separator: "\n")
     }
 
-    static func tags(from value: String) -> [String] {
+    static func tags(from value: String, overrides: [String: CardTagColorOverride] = [:]) -> [String] {
         let separators = CharacterSet(charactersIn: "\n\r")
         var result: [String] = []
         var seen: Set<String> = []
 
         for rawPart in value.components(separatedBy: separators) {
-            let tag = normalizedTag(rawPart)
+            let trimmed = rawPart.trimmingCharacters(in: .whitespacesAndNewlines)
+            let override = overrides[CardTagColorPalette.normalized(trimmed)]
+            let keepName = override?.pairing?.isValid == true || override?.referenceKind == "character"
+            let tag = keepName ? trimmed : normalizedTag(trimmed)
             guard !tag.isEmpty else { continue }
             let key = CardTagIndex.normalizedKey(tag)
             guard !seen.contains(key) else { continue }
@@ -894,10 +897,15 @@ struct CardTagInk {
     }
 
     // Derive display ink only; keep catalog/custom palette values unchanged.
-    nonisolated static func darkenedForWhite(_ hex: String, minimumContrast: Double) -> String {
-        guard 1.05 / (luminance(hex) + 0.05) < minimumContrast else { return hex }
+    nonisolated static func darkenedForWhite(_ hex: String, minimumContrast: Double, preserveTint: Bool = false) -> String {
+        let contrast = 1.05 / (luminance(hex) + 0.05)
+        guard contrast < minimumContrast else { return hex }
         let value = UInt32(hex.trimmingCharacters(in: CharacterSet(charactersIn: "#")), radix: 16) ?? 0
-        let channels = [16, 8, 0].map { Double((value >> $0) & 255) }
+        var channels = [16, 8, 0].map { Double((value >> $0) & 255) }
+        if preserveTint, let brightest = channels.max(), let darkest = channels.min(), brightest > darkest {
+            let boost = min(1 + 2 * (1 - contrast / minimumContrast), brightest / (brightest - darkest))
+            channels = channels.map { max(0, brightest - (brightest - $0) * boost) }
+        }
         var low = 0.0, high = 1.0
         var result = "#000000"
         for _ in 0..<12 {

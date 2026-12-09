@@ -16,6 +16,8 @@ struct MainView: View {
     @State private var showingDeleteOptions = false
     @State private var showingReorderClusters = false
     @State private var showingMoreSettings = false
+    @State private var showingRecovery = false
+    @State private var showingRebind = false
     @State private var showingMeQRProfileCode = false
     @State private var showingShareCardGenerator = false
     @State private var showingMeQRScanner = false
@@ -62,6 +64,8 @@ struct MainView: View {
         NavigationStack {
             VStack(spacing: 0) {
                 AnnouncementBanner(manager: announcementManager)
+                SyncRevokedBanner { showingRebind = true }
+                    .padding(.horizontal)
                 TicketUpdateBanner { showingTickets = true }
                 Group {
                     if clusters.isEmpty {
@@ -153,6 +157,12 @@ struct MainView: View {
             }
             .sheet(isPresented: $showingMoreSettings) {
                 MoreSettingsView()
+            }
+            .sheet(isPresented: $showingRecovery) {
+                RecoveryCodeView(mode: .restore)
+            }
+            .sheet(isPresented: $showingRebind) {
+                NavigationStack { ProfileSyncView(startWithJoin: true) }
             }
             .sheet(isPresented: $showingTickets) {
                 MyTicketsView()
@@ -357,6 +367,14 @@ struct MainView: View {
                     .padding(.vertical, 12)
             }
             .buttonStyle(.borderedProminent)
+
+            Button {
+                showingRecovery = true
+            } label: {
+                Label(L.recoveryRestore, systemImage: "key")
+                    .multilineTextAlignment(.center)
+            }
+            .buttonStyle(.bordered)
 
             Spacer()
         }

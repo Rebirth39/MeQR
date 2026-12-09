@@ -1,4 +1,5 @@
 import SwiftUI
+import SwiftData
 import UIKit
 import PhotosUI
 import ImageIO
@@ -10,12 +11,22 @@ enum CardDecorationImages {
         return cache
     }()
 
+    private static let maskCache = NSCache<NSData, CardSafeZones.MaskBox>()
+
     static func image(_ data: Data) -> UIImage? {
         let key = data as NSData
         if let cached = cache.object(forKey: key) { return cached }
         guard let image = UIImage(data: data) else { return nil }
         cache.setObject(image, forKey: key, cost: (image.cgImage?.bytesPerRow ?? 0) * (image.cgImage?.height ?? 0))
         return image
+    }
+
+    static func mask(_ data: Data) -> CardSafeZones.DecorationMask? {
+        let key = data as NSData
+        if let cached = maskCache.object(forKey: key) { return cached.mask }
+        guard let image = image(data), let mask = CardSafeZones.DecorationMask(image: image) else { return nil }
+        maskCache.setObject(CardSafeZones.MaskBox(mask), forKey: key)
+        return mask
     }
 
     nonisolated static func prepare(_ data: Data) -> Data? {
@@ -142,6 +153,72 @@ extension View {
 }
 
 enum CardSafeZones {
+    /// Alpha mask of a decoration image rasterized onto its square frame at 64x64,
+    /// so zone overlap is measured against the sticker's visible area, not the frame.
+    struct DecorationMask {
+        static let grid = 64
+        let weights: [Float]
+        let total: Float
+
+        init?(image: UIImage) {
+            guard let cgImage = image.cgImage else { return nil }
+            let grid = DecorationMask.grid
+            let factor = min(CGFloat(grid) / CGFloat(cgImage.width), CGFloat(grid) / CGFloat(cgImage.height))
+            let width = CGFloat(cgImage.width) * factor
+            let height = CGFloat(cgImage.height) * factor
+            let rect = CGRect(x: (CGFloat(grid) - width) / 2, y: (CGFloat(grid) - height) / 2,
+                              width: width, height: height)
+            guard let context = CGContext(data: nil, width: grid, height: grid,
+                                          bitsPerComponent: 8, bytesPerRow: grid * 4,
+                                          space: CGColorSpaceCreateDeviceRGB(),
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+                  let buffer = context.data else { return nil }
+            context.translateBy(x: 0, y: CGFloat(grid))
+            context.scaleBy(x: 1, y: -1)
+            context.draw(cgImage, in: rect)
+            let pixels = buffer.bindMemory(to: UInt8.self, capacity: grid * grid * 4)
+            var weights = [Float](repeating: 0, count: grid * grid)
+            var total: Float = 0
+            for index in 0..<(grid * grid) {
+                let alpha = Float(pixels[index * 4 + 3]) / 255
+                weights[index] = alpha
+                total += alpha
+            }
+            self.weights = weights
+            self.total = total
+        }
+    }
+
+    final class MaskBox {
+        let mask: DecorationMask
+        init(_ mask: DecorationMask) { self.mask = mask }
+    }
+
+    /// Share of the decoration's visible (non-transparent) area that lands inside
+    /// safe zones, 0..1. Rotation is ignored, same as the frame-based variant.
+    static func ratio(center: CGPoint, side: CGFloat, mask: DecorationMask?, cardSize: CGSize, zones: [CGRect]) -> Double {
+        guard let mask, mask.total > 0 else {
+            return ratio(center: center, side: side, cardSize: cardSize, zones: zones)
+        }
+        guard cardSize.width > 0, cardSize.height > 0, side > 0 else { return 0 }
+        let grid = DecorationMask.grid
+        let left = center.x * cardSize.width - side / 2
+        let top = center.y * cardSize.height - side / 2
+        var inside: Float = 0
+        for gy in 0..<grid {
+            let y = top + (CGFloat(gy) + 0.5) / CGFloat(grid) * side
+            for gx in 0..<grid {
+                let weight = mask.weights[gy * grid + gx]
+                if weight <= 0 { continue }
+                let x = left + (CGFloat(gx) + 0.5) / CGFloat(grid) * side
+                if zones.contains(where: { $0.contains(CGPoint(x: x, y: y)) }) {
+                    inside += weight
+                }
+            }
+        }
+        return Double(min(1, max(0, inside / mask.total)))
+    }
+
     static func ratio(center: CGPoint, side: CGFloat, cardSize: CGSize, zones: [CGRect]) -> Double {
         guard cardSize.width > 0, cardSize.height > 0, side > 0 else { return 0 }
         let rect = CGRect(x: center.x * cardSize.width - side / 2,
@@ -168,6 +245,7 @@ struct InlineCardDecorationEditor: View {
     var isLandscape: Bool = false
     var onDone: () -> Void
 
+    @Namespace private var cardSpace
     @State private var livePositions: [Int: CGPoint] = [:]
     @State private var dragStarts: [Int: CGPoint] = [:]
     @State private var selectedSlot: Int?
@@ -223,13 +301,48 @@ struct InlineCardDecorationEditor: View {
                                         .stroke(selectedSlot == decoration.slot ? Color.accentColor : .clear, lineWidth: 1.5)
                                 }
                         }
-                        .frame(width: dimension + 60, height: dimension + 60)
+                        .frame(width: max(44, dimension + 16), height: max(44, dimension + 16))
                         .contentShape(Rectangle())
                         .position(x: point.x * cardSize.width, y: point.y * cardSize.height)
+                        .zIndex(selectedSlot == decoration.slot ? 1 : 0)
+                        .onTapGesture { select(decoration, side: side, cardSize: cardSize) }
                         .highPriorityGesture(dragGesture(for: decoration, side: side, cardSize: cardSize))
                         .simultaneousGesture(magnifyGesture(for: decoration, side: side, cardSize: cardSize))
                         .simultaneousGesture(rotateGesture(for: decoration))
                     }
+                }
+            }
+            .coordinateSpace(name: cardSpace)
+            .overlay(alignment: .top) {
+                if decorations.count > 1 {
+                    HStack(spacing: 2) {
+                        ForEach(decorations) { decoration in
+                            if let image = CardDecorationImages.image(decoration.imageData) {
+                                Button {
+                                    select(decoration, side: side, cardSize: cardSize)
+                                } label: {
+                                    Image(uiImage: image)
+                                        .resizable()
+                                        .scaledToFit()
+                                        .frame(width: 25, height: 25)
+                                        .padding(4)
+                                        .background {
+                                            if selectedSlot == decoration.slot {
+                                                Circle().fill(Color.accentColor.opacity(0.22))
+                                            }
+                                        }
+                                        .frame(width: 40, height: 44)
+                                        .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("\(L.cardDecoration) \(decoration.slot + 1)")
+                                .accessibilityAddTraits(selectedSlot == decoration.slot ? .isSelected : [])
+                                .accessibilityIdentifier("card-decoration-select-\(decoration.slot)")
+                            }
+                        }
+                    }
+                    .background(.ultraThinMaterial, in: Capsule())
+                    .padding(.top, 3)
                 }
             }
         }
@@ -252,11 +365,22 @@ struct InlineCardDecorationEditor: View {
             statusBar
                 .padding(.horizontal, 10)
                 .padding(.bottom, 8)
+                .allowsHitTesting(false)
         }
     }
 
+    private func select(_ decoration: CardDecoration, side: CGFloat, cardSize: CGSize) {
+        selectedSlot = decoration.slot
+        let point = livePositions[decoration.slot] ?? CardDecorationLayout.point(for: decoration, isLandscape: isLandscape)
+        let scale = liveScales[decoration.slot] ?? decoration.scale
+        overlap = CardSafeZones.ratio(center: point, side: side * scale,
+                                      mask: CardDecorationImages.mask(decoration.imageData),
+                                      cardSize: cardSize, zones: Array(zones.values))
+        warning = nil
+    }
+
     private func dragGesture(for decoration: CardDecoration, side: CGFloat, cardSize: CGSize) -> some Gesture {
-        DragGesture(minimumDistance: 0)
+        DragGesture(minimumDistance: 4, coordinateSpace: .named(cardSpace))
             .onChanged { value in
                 selectedSlot = decoration.slot
                 let start = dragStarts[decoration.slot]
@@ -269,6 +393,7 @@ struct InlineCardDecorationEditor: View {
                 let currentScale = liveScales[decoration.slot] ?? decoration.scale
                 overlap = CardSafeZones.ratio(center: CGPoint(x: x, y: y),
                                               side: side * currentScale,
+                                              mask: CardDecorationImages.mask(decoration.imageData),
                                               cardSize: cardSize,
                                               zones: Array(zones.values))
                 warning = nil
@@ -278,16 +403,18 @@ struct InlineCardDecorationEditor: View {
                 let currentScale = liveScales[decoration.slot] ?? decoration.scale
                 let ratio = CardSafeZones.ratio(center: point,
                                                 side: side * currentScale,
+                                                mask: CardDecorationImages.mask(decoration.imageData),
                                                 cardSize: cardSize,
                                                 zones: Array(zones.values))
                 if ratio > 0.30 {
                     withAnimation(.easeOut(duration: 0.18)) {
-                        livePositions[decoration.slot] = dragStarts[decoration.slot]
+                        livePositions[decoration.slot] = nil
                     }
                     warning = L.cardDecorationDropRejected
                     UINotificationFeedbackGenerator().notificationOccurred(.warning)
                 } else {
                     commit(decoration.slot, point)
+                    livePositions[decoration.slot] = nil
                     warning = nil
                     UIImpactFeedbackGenerator(style: .light).impactOccurred()
                 }
@@ -309,6 +436,7 @@ struct InlineCardDecorationEditor: View {
                 let point = livePositions[decoration.slot] ?? CardDecorationLayout.point(for: decoration, isLandscape: isLandscape)
                 overlap = CardSafeZones.ratio(center: point,
                                               side: side * scale,
+                                              mask: CardDecorationImages.mask(decoration.imageData),
                                               cardSize: cardSize,
                                               zones: Array(zones.values))
                 warning = nil
@@ -318,6 +446,7 @@ struct InlineCardDecorationEditor: View {
                 let point = livePositions[decoration.slot] ?? CardDecorationLayout.point(for: decoration, isLandscape: isLandscape)
                 let ratio = CardSafeZones.ratio(center: point,
                                                 side: side * scale,
+                                                mask: CardDecorationImages.mask(decoration.imageData),
                                                 cardSize: cardSize,
                                                 zones: Array(zones.values))
                 if ratio > 0.30 {
@@ -404,9 +533,13 @@ struct CardDecorationEditor: View {
     let cluster: QRCluster
     /// The persisted cluster being edited. `cluster` above is a preview draft with its own id.
     var sourceClusterID: UUID? = nil
+    /// The persisted cluster itself, used to carry draft decorations over before
+    /// going inline — otherwise a replaced sticker would vanish with the unsaved form.
+    var persistedCluster: QRCluster? = nil
     @Binding var decorations: [CardDecoration]
     @Binding var importing: Bool
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var modelContext
     @State private var expanded = false
     @State private var pickerItems: [PhotosPickerItem?] = [nil, nil, nil]
     @State private var loadingSlot: Int?
@@ -421,6 +554,10 @@ struct CardDecorationEditor: View {
         Section {
             DisclosureGroup(isExpanded: $expanded) {
                 Button {
+                    if let persistedCluster {
+                        persistedCluster.cardDecorations = decorations
+                        try? modelContext.save()
+                    }
                     NotificationCenter.default.post(name: .meqrEditDecorationsOnCard, object: sourceClusterID ?? cluster.id)
                     dismiss()
                 } label: {

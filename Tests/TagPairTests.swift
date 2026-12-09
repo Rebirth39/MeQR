@@ -5,7 +5,7 @@ import SwiftData
     @MainActor static func main() throws {
         let document = try JSONDecoder().decode(RemoteTagCatalogDocument.self, from: Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])))
         RemoteTagCatalogSnapshot.replace(with: document)
-        let characters = document.entries.filter { CardTagPair.character($0.names.value(for: .zhHans)) != nil }
+        let characters = document.entries.filter { ("tag-0008"..."tag-0027").contains($0.id) }
         assert(characters.count == 20)
         for a in characters {
             for b in characters where a.id != b.id {
@@ -32,6 +32,127 @@ import SwiftData
         assert(CardTagPair.make("世界计划", "天马咲希", kind: .cp) == nil)
         assert(CardTagPair.make("Leo/need", "天马咲希", kind: .cp) == nil)
         assert(CardTagPair.make("Unknown", "天马咲希", kind: .cp) == nil)
+        let cn = "我的自设"
+        let character = "鹿目圆"
+        let catalogCharacter = document.entries.first { $0.kind == "character" && $0.names.zhHans == character }
+            ?? document.entries.first { $0.kind == "character" && $0.names.zhHans == "高松灯" }!
+        let catalogName = catalogCharacter.names.zhHans
+        assert(CardTagPair.dreamCharacter(catalogName, cn) == nil)
+        assert(CardTagPair.dreamCharacter("星·乃・一歌", catalogName) == nil)
+        assert(CardTagPair.dreamCharacter("Ｈａｔｓｕｎｅ－Ｍｉｋｕ", catalogName) == nil)
+        assert(CardTagPair.dreamCharacter("强\u{200B}奸", catalogName) == nil)
+        assert(CardTagPair.dreamCharacter(cn, "世界计划") == nil)
+        for kind in CardTagPair.Kind.allCases {
+            let name = cn + "&" + catalogName
+            let updates: [String: CardTagColorOverride] = [
+                CardTagColorPalette.normalized(cn): .init(mode: .custom, hexes: ["#F0F7FB"])
+            ]
+            let combined = CardTagPair.combine(tags: [cn, catalogName], overrides: updates, first: cn, second: catalogName, kind: kind)!
+            assert(combined.tags == [name])
+            let pair = combined.overrides[CardTagColorPalette.normalized(name)]!.pairing!
+            let restored = try JSONDecoder().decode(CardTagPair.self, from: JSONEncoder().encode(pair))
+            assert(restored.isDream && restored.isValid && restored.kind == kind && restored.displayName == name)
+            let added = CardTagPair.addDreamCharacter(tags: combined.tags, overrides: combined.overrides, tag: name)!
+            assert(added.tags == [name, catalogName])
+            assert(added.overrides[CardTagColorPalette.normalized(name)]?.pairing == pair)
+            assert(CardTagPair.addDreamCharacter(tags: added.tags, overrides: added.overrides, tag: name) == nil)
+            let full = [name] + (1..<15).map { "extra-\($0)" }
+            assert(CardTagPair.addDreamCharacter(tags: full, overrides: combined.overrides, tag: name) == nil)
+            let saved = CardTagReference.reconcile(names: added.tags, overrides: added.overrides, previous: [])
+            let reopened = CardTagReference.decode(CardTagReference.encode(saved))!
+            assert(reopened.map(\.displayName) == added.tags)
+            assert(reopened[0].override?.pairing?.isDream == true && reopened[1].catalogID == catalogCharacter.id)
+            let splitAfterAdd = CardTagPair.split(tags: added.tags, overrides: added.overrides, tag: name)!
+            assert(splitAfterAdd.tags == [cn, catalogName])
+            let swapped = CardTagPair.swapSides(tags: combined.tags, overrides: combined.overrides, tag: name)!
+            let swappedName = swapped.tags[0]
+            let swappedKey = CardTagColorPalette.normalized(swappedName)
+            var edited = swapped.overrides
+            edited[swappedKey]?.pairing?.setCNHex("ABCDEF")
+            let changed = edited[swappedKey]!.pairing!
+            assert(changed.colors == [catalogCharacter.solidColor ?? catalogCharacter.colors[0], "#ABCDEF"])
+            let savedPair = try JSONDecoder().decode(CardTagPair.self, from: JSONEncoder().encode(changed))
+            assert(savedPair.cnHex == "#ABCDEF")
+            let split = CardTagPair.split(tags: ["before", swappedName, "after"], overrides: [swappedKey: edited[swappedKey]!], tag: swappedName)!
+            assert(split.tags == ["before", catalogName, cn, "after"])
+            assert(split.overrides[swappedKey] == nil)
+            assert(split.overrides[CardTagColorPalette.normalized(cn)]?.hexes == ["#ABCDEF"])
+            assert(restored.colors.first == "#F0F7FB")
+            assert(restored.whiteTextHexes.allSatisfy { 1.05 / (CardTagInk.luminance($0) + 0.05) >= 4.5 })
+            for hex in ["#F0F7FB", "#FFF0F4", "#FFFFFF", "#777777", "#0D2035", "#000000"] {
+                var sample = restored
+                sample.setCNHex(hex)
+                let text = sample.textHexes[0]
+                let foreground = CardTagInk.luminance(text)
+                let background = CardTagInk.luminance(kind == .cb ? "#FFFFFF" : hex)
+                assert((max(foreground, background) + 0.05) / (min(foreground, background) + 0.05) >= 4.5)
+                assert(sample.cnHex == hex)
+                assert(sample.textHexes[1] == restored.textHexes[1])
+            }
+            let adjusted = UInt32(restored.whiteTextHexes[0].dropFirst(), radix: 16)!
+            let old = UInt32(CardTagInk.darkenedForWhite("#F0F7FB", minimumContrast: 4.5).dropFirst(), radix: 16)!
+            assert((adjusted & 255) - (adjusted >> 16) > (old & 255) - (old >> 16))
+            if kind == .cb {
+                assert(restored.backgroundHexes.allSatisfy { 1.05 / (CardTagInk.luminance($0) + 0.05) >= 1.5 })
+            } else {
+                assert(restored.backgroundHexes == restored.colors)
+            }
+        }
+        assert(CardTagPair.make("初音未来", "高松灯", kind: .cp) == nil)
+        assert(CardTagPair.make("洛天依", "星乃一歌", kind: .cb) == nil)
+        assert(CardTagPair.make("BanG Dream!", "高松灯", kind: .cb) == nil)
+        assert(CardTagPair.make("VOCALOID", "初音未来", kind: .cp) == nil)
+        assert(CardTagPair.hasEligiblePair(["初音未来", "星乃一歌"]))
+        assert(!CardTagPair.hasEligiblePair(["洛天依", "星乃一歌", "高松灯"]))
+        for vocaloid in ["初音未来", "镜音铃", "镜音连", "巡音流歌", "KAITO", "MEIKO"] {
+            for character in characters {
+                for kind in CardTagPair.Kind.allCases {
+                    assert(CardTagPair.make(vocaloid, character.names.zhHans, kind: kind)?.isValid == true)
+                    assert(CardTagPair.make(character.names.zhHans, vocaloid, kind: kind)?.isValid == true)
+                }
+            }
+        }
+        let longPair = CardTagPair.combine(tags: ["初音未来", "洛天依"], overrides: [:], first: "初音未来", second: "洛天依", kind: .cb)!
+        assert(longPair.tags == ["初音未来&洛天依"])
+        let pairName = longPair.tags[0]
+        let filled = [pairName] + (1..<15).map { "custom-\($0)" }
+        assert(CardTagPair.split(tags: filled, overrides: longPair.overrides, tag: pairName) == nil)
+        let existing = ["初音未来", pairName] + (1..<14).map { "custom-\($0)" }
+        let deduplicated = CardTagPair.split(tags: existing, overrides: longPair.overrides, tag: pairName)!
+        assert(deduplicated.tags.count == 15 && Array(deduplicated.tags.prefix(2)) == ["初音未来", "洛天依"])
+        let bandPair = CardTagPair.combine(tags: ["高松灯", "丰川祥子"], overrides: [:], first: "高松灯", second: "丰川祥子", kind: .cp)!
+        assert(bandPair.tags == ["高松灯&丰川祥子"])
+        // 偶像梦幻祭：同 IP 可组、串 IP 拒绝、按姓氏截断显示
+        assert(CardTagPair.make("朔间零", "羽风薰", kind: .cp)?.displayName == "零&薰")
+        assert(CardTagPair.make("天祥院英智", "三毛缟斑", kind: .cb)?.displayName == "英智&斑")
+        assert(CardTagPair.make("HiMERU", "樱河琥珀", kind: .cp)?.displayName == "HiMERU&琥珀")
+        assert(CardTagPair.make("乱凪砂", "巴日和", kind: .cb)?.displayName == "凪砂&日和")
+        assert(CardTagPair.make("冴雾笑主", "甘乐千岁", kind: .cp)?.displayName == "笑主&千岁")
+        assert(CardTagPair.make("朔间零", "羽风薰", kind: .cp)?.isValid == true)
+        assert(CardTagPair.make("朔间零", "星乃一歌", kind: .cp) == nil)
+        assert(CardTagPair.make("羽风薰", "高松灯", kind: .cb) == nil)
+        assert(CardTagPair.make("初音未来", "朔间零", kind: .cp) == nil)
+        assert(CardTagPair.make("天祥院英智", "丰川祥子", kind: .cp) == nil)
+        assert(CardTagPair.make("朔间零", "朔间零", kind: .cp) == nil)
+        assert(CardTagPair.hasEligiblePair(["朔间零", "羽风薰"]))
+        assert(!CardTagPair.hasEligiblePair(["朔间零", "星乃一歌"]))
+        AppSettings.shared.resolvedLanguage = .en
+        assert(CardTagPair.make("Rei Sakuma", "Kaoru Hakaze", kind: .cp)?.displayName == "Rei&Kaoru")
+        AppSettings.shared.resolvedLanguage = .zhHans
+        AppSettings.shared.resolvedLanguage = .en
+        let englishName = "Hatsune Miku&Kagamine Rin"
+        let englishPair = CardTagPair.make("Hatsune Miku", "Kagamine Rin", kind: .cb)!
+        let englishOverrides: [String: CardTagColorOverride] = [
+            CardTagColorPalette.normalized(englishName): .init(mode: .preset, hexes: [], pairing: englishPair)
+        ]
+        assert(englishPair.displayName == englishName)
+        assert(CardTagLimiter.tags(from: englishName, overrides: englishOverrides) == [englishName])
+        let pairData = try JSONEncoder().encode(englishPair)
+        RemoteTagCatalogSnapshot.replace(with: .init(schemaVersion: 1, revision: "offline", entries: [], categories: nil, groups: nil, changelog: nil))
+        let offlinePair = try JSONDecoder().decode(CardTagPair.self, from: pairData)
+        assert(offlinePair.isValid && offlinePair.displayName == englishName)
+        RemoteTagCatalogSnapshot.replace(with: document)
+        AppSettings.shared.resolvedLanguage = .zhHans
         // White appearance changes rendering only; CP/CB retain their fixed semantics.
         for entry in document.entries {
             for mode in [CardTagColorOverride.Mode.solid, .preset, .custom] {

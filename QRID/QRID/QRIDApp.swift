@@ -99,7 +99,7 @@ struct AppRootView: View {
     @Query(sort: \QRCluster.sortOrder, order: .forward) private var clusters: [QRCluster]
     @AppStorage(OnboardingStorage.completionKey) private var hasCompletedOnboarding = false
     @State private var startupError: String?
-    @State private var syncRevoked = false
+    @State private var memberRemoved = false
     @EnvironmentObject private var announcementManager: AnnouncementManager
     @EnvironmentObject private var updateManager: AppUpdateManager
     @AppStorage("meqr_legal_ack_version") private var legalAckVersion = ""
@@ -119,7 +119,9 @@ struct AppRootView: View {
                 for cluster in clusters { cluster.migrateTagReferences() }
                 do { try modelContext.save() } catch { startupError = error.localizedDescription }
                 await CardTagOutbox.shared.drain()
-                if await ProfileSync.verifyBindings(context: modelContext, clusters: clusters) > 0 { syncRevoked = true }
+            }
+            .task {
+                if await ProfileSync.verifyBindings(context: modelContext, clusters: clusters) > 0 { memberRemoved = true }
             }
             .sheet(isPresented: $showLegalUpdate) {
                 LegalUpdateView(kind: .terms) { legalAckVersion = legalVersion; showLegalUpdate = false }
@@ -132,7 +134,7 @@ struct AppRootView: View {
                 )
                 .interactiveDismissDisabled()
             }
-            .alert(L.syncRevokedTitle, isPresented: $syncRevoked) {
+            .alert(L.syncRevokedTitle, isPresented: $memberRemoved) {
                 Button(L.ok, role: .cancel) { }
             } message: {
                 Text(L.syncRevokedMessage)

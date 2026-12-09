@@ -4,6 +4,7 @@ const root = path.resolve(__dirname, '../..');
 const source = path.join(root, 'QRID/QRID');
 const files = ['Models/QRCluster.swift', 'Helpers/RemoteTagCatalog.swift', 'Helpers/CardTagReference.swift',
   'Helpers/CardTagUsageStore.swift', 'Helpers/CardTagOutbox.swift', 'Helpers/Localization.swift', 'Helpers/ColorExtensions.swift',
+  'Helpers/HalfWidthLimiter.swift',
   'Views/CardTagColorEditor.swift', 'Views/CardTagCatalogBrowser.swift', 'Views/CardTagReorderView.swift', 'Views/CardTagReportView.swift'];
 fs.writeFileSync(path.join(__dirname, 'Production.swift'), '// Generated from production sources by generate.cjs.\n' + files.map(file => fs.readFileSync(path.join(source, file), 'utf8')).join('\n'));
 fs.copyFileSync(path.join(source, 'tags-v1.json'), path.join(__dirname, 'tags-v1.json'));

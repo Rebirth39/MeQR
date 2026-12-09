@@ -77,7 +77,7 @@ struct CardTagCatalogBrowser: View {
             trimmedQuery.isEmpty || CardTagIndex.normalizedKey(usage.displayName(for: $0))
                 .contains(CardTagIndex.normalizedKey(trimmedQuery))
         }
-        let selection = CardTagCatalogSelection(text: text)
+        let selection = CardTagCatalogSelection(text: text, colorOverrides: colorOverrides)
         return List {
             if records.isEmpty {
                 Text(trimmedQuery.isEmpty ? L.tagHistoryEmpty : L.noTagResults)
@@ -94,7 +94,7 @@ struct CardTagCatalogBrowser: View {
 
     @ViewBuilder
     private var categoryList: some View {
-        let selection = CardTagCatalogSelection(text: text)
+        let selection = CardTagCatalogSelection(text: text, colorOverrides: colorOverrides)
         if CardTagIndex.categories.isEmpty {
             VStack(spacing: 12) {
                 if remoteCatalog.isLoading {
@@ -151,7 +151,7 @@ struct CardTagCatalogBrowser: View {
     }
 
     private func tagList(_ entries: [RemoteTagEntry]) -> some View {
-        let selection = CardTagCatalogSelection(text: text)
+        let selection = CardTagCatalogSelection(text: text, colorOverrides: colorOverrides)
         return List(entries) { entry in
             CardTagCatalogRow(
                 tag: entry.names.value(for: language),
@@ -195,7 +195,7 @@ private struct CardTagCategoryView: View {
     }
 
     var body: some View {
-        let selection = CardTagCatalogSelection(text: text)
+        let selection = CardTagCatalogSelection(text: text, colorOverrides: colorOverrides)
         return List { ForEach(Array(sections.enumerated()), id: \.offset) { _, section in
             Section(section.0.isEmpty ? category.displayName(for: language) : "— \(section.0) —") {
                 ForEach(section.1) { entry in CardTagCatalogRow(tag: entry.names.value(for: language), text: $text, colorOverrides: colorOverrides, selection: selection) }
@@ -210,8 +210,8 @@ private struct CardTagCatalogSelection {
     let keys: Set<String>
     let count: Int
 
-    init(text: String) {
-        let tags = CardTagLimiter.tags(from: text)
+    init(text: String, colorOverrides: [String: CardTagColorOverride]) {
+        let tags = CardTagLimiter.tags(from: text, overrides: colorOverrides)
         keys = Set(tags.map(CardTagIndex.selectionKey))
         count = tags.count
     }
@@ -267,7 +267,7 @@ private struct CardTagCatalogRow: View {
 
     private func toggleSelection() {
         let selectedKey = CardTagIndex.selectionKey(displayName)
-        var nextTags = CardTagLimiter.tags(from: text)
+        var nextTags = CardTagLimiter.tags(from: text, overrides: colorOverrides)
         if nextTags.contains(where: { CardTagIndex.selectionKey($0) == selectedKey }) {
             nextTags.removeAll { CardTagIndex.selectionKey($0) == selectedKey }
         } else if nextTags.count < CardTagLimiter.maxTags {

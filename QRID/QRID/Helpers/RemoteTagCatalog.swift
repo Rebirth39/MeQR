@@ -103,6 +103,7 @@ nonisolated enum RemoteTagCatalogSnapshot {
     nonisolated(unsafe) private static var searchRecords: [RemoteTagSearchRecord] = []
     nonisolated(unsafe) private static var exactEntryByKey: [String: RemoteTagEntry] = [:]
     nonisolated(unsafe) private static var ambiguousKeys: Set<String> = []
+    nonisolated(unsafe) private static var characterNameKeys: Set<String> = []
 
     static func replace(with document: RemoteTagCatalogDocument) {
         let records = document.entries.map { entry in
@@ -153,6 +154,8 @@ nonisolated enum RemoteTagCatalogSnapshot {
             }
         }
 
+        let characterNames = document.entries.filter { $0.kind == "character" }.flatMap(\.searchableValues)
+        let characterKeys = Set(characterNames.map { CardTagPair.cnKey($0) }.filter { !$0.isEmpty })
         lock.lock()
         entries = document.entries
         categories = document.categories ?? []
@@ -160,7 +163,15 @@ nonisolated enum RemoteTagCatalogSnapshot {
         searchRecords = records
         exactEntryByKey = exactLookup
         ambiguousKeys = ambiguous
+        characterNameKeys = characterKeys
         lock.unlock()
+    }
+
+    static func matchesCharacterName(_ name: String) -> Bool {
+        let key = CardTagPair.cnKey(name)
+        lock.lock()
+        defer { lock.unlock() }
+        return characterNameKeys.contains(key)
     }
 
     static func value() -> [RemoteTagEntry] {

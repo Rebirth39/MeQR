@@ -119,7 +119,7 @@ struct BetaEnrollmentView: View {
                 VStack(alignment: .leading, spacing: 18) {
                     noteRow(index: "01") {
                         Text("App 内的提交工单功能已经开启。请前往左上角菜单 →「更多设置」→「提交工单」，向我们反馈公测版的问题。")
-                        + Text("如果你决定参加公测，提交工单时 App 会将你的支持码上传到服务器，方便我们后续联系你。").bold()
+                        + Text("如果你决定参加公测，提交工单时 App 会将你的 MeQR通行码上传到服务器，方便我们后续联系你。").bold()
                         + Text("请不要通过工单上传网站提交，否则我们可能无法跟进，问题修复也会延后。").bold()
                     }
                     noteRow(index: "02") {

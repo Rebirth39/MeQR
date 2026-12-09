@@ -26,6 +26,15 @@ struct Host: View {
         if ProcessInfo.processInfo.arguments.contains("pairs") {
             _tags = State(initialValue: "星乃一歌\n天马咲希\n世界计划\n高松灯")
         }
+        if ProcessInfo.processInfo.arguments.contains("dream") {
+            _tags = State(initialValue: "高松灯\n世界计划")
+        }
+        if ProcessInfo.processInfo.arguments.contains("hex-edit") {
+            _tags = State(initialValue: "My Custom Tag")
+            _overrides = State(initialValue: [
+                "mycustomtag": CardTagColorOverride(mode: .custom, hexes: ["#123456", "#ABCDEF"])
+            ])
+        }
         if ProcessInfo.processInfo.arguments.contains("white") {
             _tags = State(initialValue: "星乃一歌\n世界计划\nPure White")
             _overrides = State(initialValue: ["purewhite": CardTagColorOverride(mode: .custom, hexes: ["#FFFFFF"])])
@@ -92,6 +101,7 @@ struct Host: View {
 }
 
 enum DeviceIdentity { static var id: String { "pair-fixture" } }
+enum AppLogger { static func log(_ event: String, _ detail: String = "") {} }
 @MainActor final class SupportTicketStore {
     static let shared = SupportTicketStore()
     struct Ticket { let supportCode: String? }

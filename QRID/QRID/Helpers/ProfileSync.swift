@@ -71,12 +71,78 @@ struct SyncDeviceList: Decodable {
 struct SyncFailure: LocalizedError {
     var code: Int
     var message: String
+    var revoked = false
     var errorDescription: String? { message }
+}
+
+struct RecoveryCodeIssue: Decodable {
+    let code: String
+    let created: TimeInterval
+}
+
+struct RecoveryCodeStatus: Decodable {
+    let exists: Bool
+    let created: TimeInterval?
+}
+
+private struct RecoveryRedemption: Decodable {
+    let snapshot: SyncSnapshot
+    let recoveryCode: String
+
+    private enum CodingKeys: String, CodingKey { case recoveryCode }
+
+    init(from decoder: Decoder) throws {
+        snapshot = try SyncSnapshot(from: decoder)
+        recoveryCode = try decoder.container(keyedBy: CodingKeys.self).decode(String.self, forKey: .recoveryCode)
+    }
+}
+
+struct PendingRecovery: Codable {
+    let localID: UUID
+    let recoveryCode: String
+    var binding: SyncBinding
+}
+
+@MainActor
+@Observable
+final class SyncRevocations {
+    private let tokensKey = "meqr_sync_revoked_token_hashes_v1"
+    private let bannerKey = "meqr_sync_recovery_banner_v1"
+    private var hashes: Set<String>
+    private(set) var showsBanner: Bool
+
+    init() {
+        hashes = Set(UserDefaults.standard.stringArray(forKey: tokensKey) ?? [])
+        showsBanner = UserDefaults.standard.bool(forKey: bannerKey)
+    }
+
+    func contains(_ token: String) -> Bool {
+        hashes.contains(ProfileSync.hash(Data(token.utf8)))
+    }
+
+    func record(_ token: String?) {
+        if let token {
+            guard hashes.insert(ProfileSync.hash(Data(token.utf8))).inserted else { return }
+            UserDefaults.standard.set(Array(hashes), forKey: tokensKey)
+        }
+        showsBanner = true
+        UserDefaults.standard.set(true, forKey: bannerKey)
+    }
+
+    func dismissBanner() {
+        showsBanner = false
+        UserDefaults.standard.set(false, forKey: bannerKey)
+    }
 }
 
 @MainActor
 enum ProfileSync {
     static let endpoint = URL(string: "https://profile.meqrcode.cn/sync-v1/")!
+    static let revocations = SyncRevocations()
+    private static let pendingRecoveryKey = "pendingRecovery"
+    private static let recoveryAlphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+    private static var recoveryInMemory: PendingRecovery?
+    private static var restoringRecovery = false
     static func token() throws -> String {
         var bytes = [UInt8](repeating: 0, count: 32)
         guard SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) == errSecSuccess else { throw SyncFailure(code: 0, message: L.syncErrToken) }
@@ -100,41 +166,64 @@ enum ProfileSync {
                 insert[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
                 guard SecItemAdd(insert as CFDictionary, nil) == errSecSuccess else { throw SyncFailure(code: 0, message: L.syncErrSaveCredential) }
             } else if update != errSecSuccess { throw SyncFailure(code: 0, message: L.syncErrUpdateCredential) }
-        } else { SecItemDelete(q as CFDictionary) }
+        } else {
+            let status = SecItemDelete(q as CFDictionary)
+            guard status == errSecSuccess || status == errSecItemNotFound else { throw SyncFailure(code: 0, message: L.syncErrUpdateCredential) }
+        }
     }
-    static func binding(_ id: UUID) throws -> SyncBinding? {
+    private static func storedBinding(_ id: UUID) throws -> SyncBinding? {
         guard let data = try secret(id.uuidString) else { return nil }
         return try JSONDecoder().decode(SyncBinding.self, from: data)
+    }
+    static func wasRevoked(_ id: UUID) throws -> Bool {
+        if let binding = try storedBinding(id) { return revocations.contains(binding.token) }
+        if let data = try secret("create-" + id.uuidString), let token = String(data: data, encoding: .utf8) {
+            return revocations.contains(token)
+        }
+        return false
+    }
+    static func binding(_ id: UUID) throws -> SyncBinding? {
+        guard let binding = try storedBinding(id), !revocations.contains(binding.token) else { return nil }
+        return binding
     }
     static func save(_ binding: SyncBinding?, for id: UUID) throws {
         try saveSecret(id.uuidString, data: binding.map { try JSONEncoder().encode($0) })
     }
-    static func request(_ path: String, method: String = "GET", token: String, body: Data? = nil, binary: Bool = false) async throws -> Data {
+    static func request(_ path: String, method: String = "GET", token: String? = nil, body: Data? = nil, binary: Bool = false, successStatus: Int = 200) async throws -> Data {
+        if let token, revocations.contains(token) { throw revokedFailure }
         var req = URLRequest(url: endpoint.appendingPathComponent(path)); req.httpMethod = method
         req.timeoutInterval = 30; req.cachePolicy = .reloadIgnoringLocalCacheData
-        req.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+        if let token { req.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") }
         req.setValue(binary ? "application/octet-stream" : "application/json", forHTTPHeaderField: "Content-Type")
         req.setValue("application/json", forHTTPHeaderField: "Accept"); req.httpBody = body
         let (data, response) = try await URLSession.shared.data(for: req)
         guard let response = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
-        guard response.statusCode == 200 else {
+        guard response.statusCode == successStatus else {
+            let diagnostic = String(decoding: data, as: UTF8.self)
+            if response.statusCode == 403, diagnostic.lowercased().contains("revoked") {
+                revocations.record(token)
+                throw revokedFailure
+            }
             // The sync service currently returns Chinese diagnostic strings. Do not surface
             // those server messages directly: the app owns the user-facing localization.
             let message: String
             switch response.statusCode {
             case 400: message = L.syncErrInvalidRequest
             case 401, 403: message = L.syncErrAuthorization
-            case 404: message = L.syncErrNotFound
+            case 404: message = path == "recovery/redeem" ? L.recoveryErrUsed : L.syncErrNotFound
             case 409: message = L.syncErrConflict
             case 410: message = L.syncErrJoinExpired
             case 413: message = L.syncErrImageLarge
+            case 429: message = diagnostic.contains("重新生成") ? L.recoveryErrIssueLimit : L.syncErrRateLimit
             default: message = L.syncErrUnavailable(response.statusCode)
             }
             throw SyncFailure(code: response.statusCode, message: message)
         }
+        if let token, revocations.contains(token) { throw revokedFailure }
         guard data.count <= 6 * 1024 * 1024 else { throw SyncFailure(code: 413, message: L.syncErrResponseLarge) }
         return data
     }
+    private static var revokedFailure: SyncFailure { SyncFailure(code: 403, message: L.syncRecoveryRevoked, revoked: true) }
     static func json(_ value: [String: Any]) throws -> Data { try JSONSerialization.data(withJSONObject: value, options: [.sortedKeys]) }
     static func object<T: Encodable>(_ value: T) throws -> Any { try JSONSerialization.jsonObject(with: JSONEncoder().encode(value)) }
     static func encodedImage(_ input: Data, limit: Int, preserveAlpha: Bool, kind: String) throws -> Data {
@@ -191,6 +280,130 @@ enum ProfileSync {
             guard (try JSONSerialization.jsonObject(with: reply) as? [String: String])?["hash"] == hash(data) else { throw SyncFailure(code: 400, message: L.syncErrUploadVerify) }
         }
     }
+
+    static func enable(_ cluster: QRCluster, context: ModelContext) async throws {
+        guard try !wasRevoked(cluster.id) else { throw revokedFailure }
+        guard try binding(cluster.id) == nil else { return }
+        let key = "create-" + cluster.id.uuidString
+        let credential: String
+        if let saved = try secret(key), let existing = String(data: saved, encoding: .utf8) {
+            credential = existing
+        } else {
+            credential = try token()
+            try saveSecret(key, data: Data(credential.utf8))
+        }
+        let draft = document(cluster, images: [:])
+        _ = try images(cluster)
+        let body = try json(["document": object(draft), "deviceName": deviceName])
+        let data = try await request("profiles", method: "POST", token: credential, body: body)
+        let snapshot = try JSONDecoder().decode(SyncSnapshot.self, from: data)
+        guard let deviceID = snapshot.deviceId, !deviceID.isEmpty, !snapshot.profileId.isEmpty else {
+            throw SyncFailure(code: 502, message: L.syncErrDeviceIncomplete)
+        }
+        let owner = SyncBinding(profileId: snapshot.profileId, deviceId: deviceID, token: credential, role: "owner", revision: snapshot.revision, baseline: nil)
+        try save(owner, for: cluster.id)
+        try saveSecret(key, data: nil)
+        try await sync(cluster, context: context)
+    }
+
+    private static var deviceName: String { String(UIDevice.current.name.prefix(100)) }
+
+    static func recoveryStatus(for binding: SyncBinding) async throws -> RecoveryCodeStatus {
+        let data = try await request("profiles/\(binding.profileId)/recovery-code/status", token: binding.token)
+        return try JSONDecoder().decode(RecoveryCodeStatus.self, from: data)
+    }
+
+    static func issueRecoveryCode(for cluster: QRCluster, context: ModelContext) async throws -> RecoveryCodeIssue {
+        try await enable(cluster, context: context)
+        guard let owner = try binding(cluster.id), owner.role == "owner" else {
+            throw SyncFailure(code: 403, message: L.syncErrAuthorization)
+        }
+        if owner.baseline == nil { try await sync(cluster, context: context) }
+        let data = try await request("profiles/\(owner.profileId)/recovery-code", method: "POST", token: owner.token, body: json([:]), successStatus: 201)
+        return try JSONDecoder().decode(RecoveryCodeIssue.self, from: data)
+    }
+
+    static func formatRecoveryCode(_ input: String) -> String {
+        let characters = Array(input.uppercased().filter { recoveryAlphabet.contains($0) }.prefix(20))
+        return stride(from: 0, to: characters.count, by: 4).map { start in
+            String(characters[start..<min(start + 4, characters.count)])
+        }.joined(separator: "-")
+    }
+
+    static func pendingRecovery() throws -> PendingRecovery? {
+        if let recoveryInMemory { return recoveryInMemory }
+        guard let data = try secret(pendingRecoveryKey) else { return nil }
+        return try JSONDecoder().decode(PendingRecovery.self, from: data)
+    }
+
+    private static func savePendingRecovery(_ recovery: PendingRecovery) throws {
+        recoveryInMemory = recovery
+        try saveSecret(pendingRecoveryKey, data: JSONEncoder().encode(recovery))
+    }
+
+    static func finishRecovery() throws {
+        try saveSecret(pendingRecoveryKey, data: nil)
+        recoveryInMemory = nil
+    }
+
+    static func recover(_ code: String, context: ModelContext) async throws -> PendingRecovery {
+        guard !restoringRecovery else { throw SyncFailure(code: 0, message: L.syncSyncing) }
+        restoringRecovery = true
+        defer { restoringRecovery = false }
+        var redeemedSnapshot: SyncSnapshot?
+        var recovery: PendingRecovery
+        if let pending = try pendingRecovery() {
+            recovery = pending
+        } else {
+            let formatted = formatRecoveryCode(code)
+            guard formatted.count == 24 else { throw SyncFailure(code: 400, message: L.recoveryErrInvalid) }
+            let credential = try token()
+            let body = try json(["code": formatted, "deviceName": deviceName, "token": credential])
+            let data = try await request("recovery/redeem", method: "POST", body: body)
+            let redemption = try JSONDecoder().decode(RecoveryRedemption.self, from: data)
+            let snapshot = redemption.snapshot
+            guard let deviceID = snapshot.deviceId, !deviceID.isEmpty, !snapshot.profileId.isEmpty, let role = snapshot.role else {
+                throw SyncFailure(code: 502, message: L.syncErrDeviceIncomplete)
+            }
+            let owner = SyncBinding(profileId: snapshot.profileId, deviceId: deviceID, token: credential, role: role, revision: snapshot.revision, baseline: nil)
+            recovery = PendingRecovery(localID: UUID(), recoveryCode: redemption.recoveryCode, binding: owner)
+            redeemedSnapshot = snapshot
+        }
+        try savePendingRecovery(recovery)
+
+        let localID = recovery.localID
+        let cards = FetchDescriptor<QRCluster>(predicate: #Predicate { $0.id == localID })
+        let existing = try context.fetch(cards).first
+        if existing != nil, try binding(localID)?.token == recovery.binding.token { return recovery }
+
+        let snapshot: SyncSnapshot
+        do {
+            let data = try await request("profiles/\(recovery.binding.profileId)", token: recovery.binding.token)
+            let latest = try JSONDecoder().decode(SyncSnapshot.self, from: data)
+            if let redeemedSnapshot, redeemedSnapshot.revision == latest.revision {
+                snapshot = redeemedSnapshot
+            } else {
+                snapshot = latest
+            }
+            let cluster: QRCluster
+            if let existing {
+                cluster = existing
+            } else {
+                let cardCount = try context.fetchCount(FetchDescriptor<QRCluster>())
+                cluster = QRCluster(name: snapshot.document.name, sortOrder: cardCount)
+                cluster.id = localID
+            }
+            try await apply(snapshot, to: cluster, context: context, token: recovery.binding.token)
+            recovery.binding.revision = snapshot.revision
+            recovery.binding.baseline = document(cluster, images: try images(cluster))
+            try save(recovery.binding, for: localID)
+        } catch let failure as SyncFailure where failure.revoked {
+            try finishRecovery()
+            throw failure
+        }
+        return recovery
+    }
+
     static func apply(_ snapshot: SyncSnapshot, to c: QRCluster, context: ModelContext, token: String) async throws {
         let doc = snapshot.document
         guard doc.schemaVersion == 1, !doc.qrItems.isEmpty, doc.tags.count <= CardTagLimiter.maxTags else { throw SyncFailure(code: 400, message: L.syncErrFormatUnsupported) }
@@ -258,28 +471,28 @@ enum ProfileSync {
         try save(b, for: c.id)
     }
 
-    /// Joined devices re-validate their binding once per launch; a revoked member loses its synced copy.
-    /// Only definitive rejections (401/403) delete — 404 and network hiccups keep the local copy.
-    @MainActor
     static func verifyBindings(context: ModelContext, clusters: [QRCluster]) async -> Int {
         var removed = 0
         var backedUp = false
         for cluster in clusters {
-            guard let b = try? binding(cluster.id), b.role != "owner" else { continue }
+            guard !Task.isCancelled else { break }
+            guard let binding = try? binding(cluster.id) else { continue }
             do {
-                _ = try await request("profiles/\(b.profileId)/devices", token: b.token)
+                _ = try await request("profiles/\(binding.profileId)/devices", token: binding.token)
             } catch let failure as SyncFailure {
-                guard failure.code == 401 || failure.code == 403 else { continue }
-                if !backedUp { BackupManager.writeAutoBackup(clusters: clusters); backedUp = true }
+                guard !failure.revoked, !revocations.contains(binding.token), binding.role != "owner",
+                      failure.code == 401 || failure.code == 403,
+                      (try? storedBinding(cluster.id))?.token == binding.token else { continue }
+                if !backedUp {
+                    BackupManager.writeAutoBackup(clusters: clusters)
+                    backedUp = true
+                }
                 context.delete(cluster)
                 do {
                     try context.save()
                     try save(nil, for: cluster.id)
                     removed += 1
                 } catch {
-                    // Card data was not persisted: roll back the delete and keep the
-                    // credential so the revocation can be retried on the next launch
-                    // instead of losing the credential while the card survives.
                     context.rollback()
                 }
             } catch { continue }

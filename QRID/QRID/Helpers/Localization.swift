@@ -104,12 +104,20 @@ struct L {
     static var tagWhiteBackground: String { tr("白底", "白底", "白底", "White", "白背景") }
     static var tagPairSwapSides: String { tr("交换左右位", "交換左右位", "交換左右位", "Swap left and right", "左右を入れ替える") }
     static var tagPairType: String { tr("CP / CB Tag", "CP / CB Tag", "CP / CB Tag", "CP / CB Tag", "CP / CB タグ") }
-    static var tagPairHint: String { tr("将世界计划角色 Tag 拖到另一角色 Tag 的中间区域，可组成 CP / CB；靠近左右边缘则是调整顺序，拖动的角色在左。", "將世界計畫角色 Tag 拖到另一角色 Tag 的中間區域，可組成 CP / CB；靠近左右邊緣則是調整順序，拖動的角色在左。", "將世界計畫角色 Tag 拖到另一角色 Tag 的中間區域，可組成 CP / CB；靠近左右邊緣則是調整順序，拖動的角色在左。", "Drop a Project Sekai character tag in the wider center area of another tag to create a CP / CB tag. The edges reorder tags, and the dragged character stays on the left.", "プロセカのキャラクタータグを別のタグの中央の広い範囲に重ねると、CP / CB タグを作れます。端では並べ替えになり、ドラッグしたキャラクターが左側になります。") }
+    static var tagPairSplit: String { tr("拆分 Tag", "拆分 Tag", "拆分 Tag", "Split Tag", "タグを分ける") }
+    static var tagDreamCNColor: String { tr("CN 颜色", "CN 顏色", "CN 顏色", "CN Color", "CN の色") }
+    static var tagDreamAddCharacter: String { tr("添加独立角色 Tag", "新增獨立角色 Tag", "新增獨立角色 Tag", "Add Separate Character Tag", "キャラクタータグを単独で追加") }
+    static var tagSensitiveInput: String { tr("这个 Tag 含有不允许的内容，请修改后重试。", "這個 Tag 含有不允許的內容，請修改後重試。", "這個 Tag 含有不允許的內容，請修改後重試。", "This tag contains disallowed content. Edit it and try again.", "このタグには使用できない表現が含まれています。入力し直してください。") }
+    static var tagDreamQuestion: String { tr("请问您和角色的关系是？", "請問您和角色的關係是？", "請問您和角色的關係是？", "What is your relationship with this character?", "キャラクターとの関係は？") }
+    static var tagDreamRomance: String { tr("爱情向", "愛情向", "愛情向", "Romantic", "恋愛") }
+    static var tagDreamPlatonic: String { tr("友情·亲情向", "友情・親情向", "友情・親情向", "Friendship or family", "友情・家族愛") }
+    static var tagDreamHint: String { tr("将自定义 CN Tag 拖到库内角色 Tag 的中央，即可组成梦向 Tag。", "將自訂 CN Tag 拖到庫內角色 Tag 的中央，即可組成夢向 Tag。", "將自訂 CN Tag 拖到庫內角色 Tag 的中央，即可組成夢向 Tag。", "Drop your custom CN tag onto the center of a library character tag to create a yume tag.", "自作のCNタグをライブラリのキャラクタータグの中央に重ねると、夢タグを作れます。") }
+    static var tagPairHint: String { tr("把可组合的角色 Tag 拖到另一个的中间可组成 CP / CB，拖动的角色在左。拖到边缘可调整顺序。", "把可組合的角色 Tag 拖到另一個的中央可組成 CP / CB，拖曳的角色在左。拖到邊緣可調整順序。", "把可組合的角色 Tag 拖到另一個的中央可組成 CP / CB，拖曳的角色在左。拖到邊緣可調整順序。", "Drop an eligible character tag onto the center of another to create a CP / CB tag. The dragged character goes on the left. Drop near an edge to reorder.", "組み合わせ可能なキャラクタータグを別のタグの中央に重ねると、CP / CB タグを作れます。ドラッグしたキャラが左側になります。端に重ねると並べ替えられます。") }
     static var tagPairChoice: String { tr("CP：双色实心；CB：双色描边。可在「Tag 颜色」中随时切换。", "CP：雙色實心；CB：雙色描邊。可在「Tag 顏色」中隨時切換。", "CP：雙色實心；CB：雙色描邊。可在「Tag 顏色」中隨時切換。", "CP: filled with both colors. CB: colored outline and text. Change this anytime in Tag Colors.", "CP：2色の塗りつぶし。CB：2色の枠線と文字。「Tag Colors」でいつでも変更できます。") }
-    // 支持码 / 我的工单
+    // MeQR通行码 / 我的工单
     static var myTickets: String { tr("我的工单", "我的工單", "我的工單", "My Tickets", "マイチケット") }
-    static var supportCode: String { tr("支持码", "支持碼", "支援碼", "Support Code", "サポートコード") }
-    static var supportCodeRotated: String { tr("支持码已更新，旧码仍可查询原工单。", "支持碼已更新，舊碼仍可查詢原工單。", "支援碼已更新，舊碼仍可查詢原工單。", "Your support code was updated. The old code still opens its ticket.", "サポートコードを更新しました。旧コードでも元のチケットを確認できます。") }
+    static var supportCode: String { tr("MeQR通行码", "MeQR通行碼", "MeQR通行碼", "MeQR Pass Code", "MeQRパスコード") }
+    static var supportCodeRotated: String { tr("MeQR通行码已更新，旧码仍可查询原工单。", "MeQR通行碼已更新，舊碼仍可查詢原工單。", "MeQR通行碼已更新，舊碼仍可查詢原工單。", "Your MeQR Pass Code was updated. The old code still opens its ticket.", "MeQRパスコードを更新しました。旧コードでも元のチケットを確認できます。") }
     static var supportCodeSavedNote: String { tr("已保存在「我的工单」，可随时查看处理进度。", "已儲存在「我的工單」，可隨時查看處理進度。", "已儲存在「我的工單」，可隨時查看處理進度。", "Saved in “My Tickets” — check progress anytime.", "「マイチケット」に保存しました。進捗はいつでも確認できます。") }
     static var ticketUpdateBanner: String { tr("你的工单有新进展", "你的工單有新進展", "你的工單有新進展", "There's an update on your ticket", "チケットに新しい進展があります") }
     static var ticketNeedsInfo: String { tr("需要补充信息", "需要補充資料", "需要補充資訊", "Info Needed", "追加情報が必要") }
@@ -122,7 +130,7 @@ struct L {
     static var adminReply: String { tr("开发团队回复", "開發團隊回覆", "開發團隊回覆", "Team Reply", "開発チームからの返信") }
     static var ticketNoReply: String { tr("暂无回复", "暫無回覆", "暫無回覆", "No reply yet", "返信はまだありません") }
     static var ticketListEmpty: String { tr("暂无工单", "暫無工單", "暫無工單", "No Tickets", "チケットはありません") }
-    static var ticketListEmptyHint: String { tr("提交 Tag 上报后，工单和支持码会出现在这里。", "提交 Tag 回報後，工單和支持碼會出現在這裡。", "提交 Tag 回報後，工單和支援碼會出現在這裡。", "Tag reports you submit will appear here with their support codes.", "タグ報告を送信すると、チケットとサポートコードがここに表示されます。") }
+    static var ticketListEmptyHint: String { tr("提交 Tag 上报后，工单和 MeQR通行码会出现在这里。", "提交 Tag 回報後，工單和 MeQR通行碼會出現在這裡。", "提交 Tag 回報後，工單和 MeQR通行碼會出現在這裡。", "Tag reports you submit will appear here with their MeQR Pass Codes.", "タグ報告を送信すると、チケットとMeQRパスコードがここに表示されます。") }
     static var ticketSubmittedAt: String { tr("提交时间", "提交時間", "提交時間", "Submitted", "送信日時") }
     static var ticketUpdatedAt: String { tr("更新时间", "更新時間", "更新時間", "Updated", "更新日時") }
     static var ticketLoadFailed: String { tr("工单加载失败，请检查网络后重试。", "工單載入失敗，請檢查網絡後重試。", "工單載入失敗，請檢查網路後重試。", "Couldn't load tickets. Check your connection and try again.", "チケットを読み込めません。接続を確認して再試行してください。") }
@@ -136,10 +144,10 @@ struct L {
     static var ticketAttachmentLoading: String { tr("读取附件中…", "讀取附件中…", "讀取附件中…", "Loading attachment…", "添付ファイルを読み込み中…") }
     static var ticketAttachmentTooLarge: String { tr("文件不能超过 50 MB。", "檔案不能超過 50 MB。", "檔案不能超過 50 MB。", "The file must be 50 MB or smaller.", "ファイルは50 MB以下にしてください。") }
     static var ticketAttachmentFailed: String { tr("无法读取这个照片或视频。", "無法讀取這張照片或影片。", "無法讀取這張照片或影片。", "Couldn't read that photo or video.", "写真または動画を読み込めませんでした。") }
-    static var tagReportIncludeSupportCode: String { tr("同时发送支持码", "同時傳送支持碼", "同時傳送支援碼", "Include support code", "サポートコードも送信") }
-    static var tagReportIncludeSupportCodeHint: String { tr("选择“是”后会自动获取支持码并绑定本次工单；关闭后不会发送设备标识或支持码。", "選擇「是」後會自動取得支持碼並綁定本次工單；關閉後不會傳送裝置識別碼或支持碼。", "選擇「是」後會自動取得支援碼並綁定本次工單；關閉後不會傳送裝置識別碼或支援碼。", "When enabled, the app fetches a support code and binds this ticket. When disabled, no device ID or support code is sent.", "オンにするとサポートコードを取得してこのチケットに紐付けます。オフの場合、デバイスIDとコードは送信しません。") }
-    static var blankCodeFooter: String { tr("在官网查询工单进度时，可以手动输入这个支持码。", "在官網查詢工單進度時，可以手動輸入這個支持碼。", "在官網查詢工單進度時，可以手動輸入這個支援碼。", "Enter this code on the website to look up your ticket progress.", "サイトで進捗を確認する際にこのコードを入力できます。") }
-    static var ticketAnonymousNote: String { tr("该工单未绑定支持码，无法在 App 内查询进展或补充资料，可凭工单编号到网页 report.meqrcode.cn/track 查询。", "該工單未綁定支持碼，無法在 App 內查詢進展或補充資料，可憑工單編號到網頁 report.meqrcode.cn/track 查詢。", "該工單未綁定支援碼，無法在 App 內查詢進展或補充資訊，可憑工單編號到網頁 report.meqrcode.cn/track 查詢。", "This ticket isn't linked to a support code, so you can't track progress or add information in the app. Look it up with the ticket ID at report.meqrcode.cn/track.", "このチケットはサポートコードに紐付いていないため、App内での進捗確認や情報の追加はできません。チケット番号を report.meqrcode.cn/track で入力してください。") }
+    static var tagReportIncludeSupportCode: String { tr("同时发送 MeQR通行码", "同時傳送 MeQR通行碼", "同時傳送 MeQR通行碼", "Include MeQR Pass Code", "MeQRパスコードも送信") }
+    static var tagReportIncludeSupportCodeHint: String { tr("选择“是”后会自动获取 MeQR通行码并绑定本次工单；关闭后不会发送设备标识或 MeQR通行码。", "選擇「是」後會自動取得 MeQR通行碼並綁定本次工單；關閉後不會傳送裝置識別碼或 MeQR通行碼。", "選擇「是」後會自動取得 MeQR通行碼並綁定本次工單；關閉後不會傳送裝置識別碼或 MeQR通行碼。", "When enabled, the app fetches a MeQR Pass Code and binds this ticket. When disabled, no device ID or MeQR Pass Code is sent.", "オンにするとMeQRパスコードを取得してこのチケットに紐付けます。オフの場合、デバイスIDとコードは送信しません。") }
+    static var blankCodeFooter: String { tr("在官网查询工单进度时，可以手动输入这个 MeQR通行码。", "在官網查詢工單進度時，可以手動輸入這個 MeQR通行碼。", "在官網查詢工單進度時，可以手動輸入這個 MeQR通行碼。", "Enter this MeQR Pass Code on the website to look up your ticket progress.", "サイトで進捗を確認する際にこのMeQRパスコードを入力できます。") }
+    static var ticketAnonymousNote: String { tr("该工单未绑定 MeQR通行码，无法在 App 内查询进展或补充资料，可凭工单编号到网页 report.meqrcode.cn/track 查询。", "該工單未綁定 MeQR通行碼，無法在 App 內查詢進展或補充資料，可憑工單編號到網頁 report.meqrcode.cn/track 查詢。", "該工單未綁定 MeQR通行碼，無法在 App 內查詢進展或補充資訊，可憑工單編號到網頁 report.meqrcode.cn/track 查詢。", "This ticket isn't linked to a MeQR Pass Code, so you can't track progress or add information in the app. Look it up with the ticket ID at report.meqrcode.cn/track.", "このチケットはMeQRパスコードに紐付いていないため、App内での進捗確認や情報の追加はできません。チケット番号を report.meqrcode.cn/track で入力してください。") }
     static var submitTicket: String { tr("提交工单", "提交工單", "提交工單", "Submit Ticket", "チケットを送信") }
     static var submitTicketHint: String { tr("提交时将自动附带最近的使用日志，用于问题排查。", "提交時將自動附上最近的使用日誌，用於問題排查。", "提交時將自動附上最近的使用紀錄，用於問題排查。", "The latest usage log is attached automatically to help diagnose the issue.", "送信時に最新の利用ログを自動で添付し、問題の調査に使用します。") }
     static var ticketFormTitle: String { tr("标题", "標題", "標題", "Title", "タイトル") }
@@ -151,8 +159,8 @@ struct L {
     static var ticketFormEvidenceLimit: String { tr("最多添加 5 个文件", "最多加入 5 個檔案", "最多加入 5 個檔案", "Up to 5 files", "最大5ファイル") }
     static var ticketFormContact: String { tr("联系方式（选填）", "聯絡方式（選填）", "聯絡方式（選填）", "Contact (Optional)", "連絡先（任意）") }
     static var ticketAttachLog: String { tr("附带使用日志", "附帶使用日誌", "附帶使用紀錄", "Attach Usage Log", "利用ログを添付") }
-    static var ticketAttachCode: String { tr("附带支持码", "附帶支援碼", "附帶支援碼", "Attach Support Code", "サポートコードを添付") }
-    static var ticketAttachFooter: String { tr("日志为最近的操作记录，支持码便于我们后续与你跟进；均由你手动选择是否上传。", "日誌為最近的操作記錄，支援碼便於我們後續與你跟進；均由你手動選擇是否上傳。", "日誌為最近的操作記錄，支援碼便於我們後續與你跟進；均由你手動選擇是否上傳。", "The log contains recent app activity and the support code lets us follow up with you — both are uploaded only if you opt in.", "ログは最近の操作記録、サポートコードはフォローアップ用です。どちらも任意でアップロードを選択できます。") }
+    static var ticketAttachCode: String { tr("附带 MeQR通行码", "附帶 MeQR通行碼", "附帶 MeQR通行碼", "Attach MeQR Pass Code", "MeQRパスコードを添付") }
+    static var ticketAttachFooter: String { tr("日志为最近的操作记录，MeQR通行码便于我们后续与你跟进；均由你手动选择是否上传。", "日誌為最近的操作記錄，MeQR通行碼便於我們後續與你跟進；均由你手動選擇是否上傳。", "日誌為最近的操作記錄，MeQR通行碼便於我們後續與你跟進；均由你手動選擇是否上傳。", "The log contains recent app activity and the MeQR Pass Code lets us follow up with you — both are uploaded only if you opt in.", "ログは最近の操作記録、MeQRパスコードはフォローアップ用です。どちらも任意でアップロードを選択できます。") }
     static var ticketFormContactPlaceholder: String { tr("邮箱或其他联系方式", "電郵或其他聯絡方式", "電子郵件或其他聯絡方式", "Email or other contact", "メールなど") }
     static var ticketFormLimits: String { tr("标题最多 80 字，描述最多 5000 字。", "標題最多 80 字，描述最多 5000 字。", "標題最多 80 字，描述最多 5000 字。", "Title: 80 characters max. Description: 5,000 characters max.", "タイトルは80文字、詳細は5000文字までです。") }
     static var ticketFormSubmitting: String { tr("正在提交…", "正在提交…", "正在送出…", "Submitting…", "送信中…") }
@@ -602,8 +610,32 @@ struct L {
     static var syncErrJoinCorrupt: String { tr("本机加入信息已损坏，请重新申请", "本機加入資訊已損壞，請重新申請", "本機加入資訊已損壞，請重新申請", "This device's join data is corrupted. Request again.", "この端末の参加情報が破損しています。再度申請してください。") }
 
     // 同步撤销 alert
+    static var recoveryManageSection: String { tr("管理各卡片的引继码", "管理各卡片的引繼碼", "管理各卡片的引繼碼", "Manage Each Card's Recovery Code", "カードごとの引き継ぎコード管理") }
+    static var syncRecoveryRevoked: String { tr("本机已被引继下线，多设备同步已断开。卡片保留在本机。", "本機已因引繼而離線，跨裝置同步已中斷。卡片仍保留在本機。", "本機已因引繼而離線，多裝置同步已中斷。卡片仍保留在本機。", "This device was signed out by a recovery. Multi-device sync is disconnected. Your card stays on this device.", "引き継ぎにより、この端末の同期が解除されました。カードはこの端末に残っています。") }
+    static var syncRebind: String { tr("重新绑定", "重新綁定", "重新綁定", "Link Again", "再連携する") }
     static var syncRevokedTitle: String { tr("同步已被主设备移除", "同步已被主設備移除", "同步已被主裝置移除", "Sync Removed by Owner", "所有者端末により同期が解除されました") }
     static var syncRevokedMessage: String { tr("主设备已取消本机的同步权限，本机上对应的同步卡片已自动删除。", "主設備已取消本機的同步權限，本機上對應的同步卡片已自動刪除。", "主裝置已取消本機的同步權限，本機上對應的同步卡片已自動刪除。", "The owner device revoked this device's sync access. The corresponding synced cards on this device were removed.", "所有者端末がこの端末の同期権限を取り消しました。この端末上の対応する同期カードは削除されました。") }
+    static var syncErrRateLimit: String { tr("请求太频繁，请稍后重试", "請求過於頻密，請稍後再試", "請求過於頻繁，請稍後再試", "Too many requests. Try again later.", "リクエストが多すぎます。しばらくしてからもう一度お試しください。") }
+
+    static var recoveryTitle: String { tr("引继码", "引繼碼", "引繼碼", "Recovery Code", "引き継ぎコード") }
+    static var recoveryGenerate: String { tr("生成引继码", "產生引繼碼", "產生引繼碼", "Generate Recovery Code", "引き継ぎコードを発行") }
+    static var recoveryGenerateWithBackup: String { tr("生成引继码（先备份到云端）", "產生引繼碼（先備份至雲端）", "產生引繼碼（先備份到雲端）", "Back Up and Generate Code", "クラウドにバックアップしてコードを発行") }
+    static var recoveryRegenerate: String { tr("重新生成", "重新產生", "重新產生", "Regenerate", "再発行") }
+    static func recoveryGeneratedAt(_ date: String) -> String { tr("已生成于 \(date)", "已於 \(date) 產生", "已於 \(date) 產生", "Generated on \(date)", "発行日時 \(date)") }
+    static var recoveryBackupNote: String { tr("生成引继码时，会先把这张卡片备份到云端并开启多设备同步。", "產生引繼碼時，會先將這張卡片備份至雲端，並開啟跨裝置同步。", "產生引繼碼時，會先將這張卡片備份到雲端，並開啟多裝置同步。", "Generating a code first backs up this card to the cloud and turns on multi-device sync.", "発行する前に、このカードをクラウドにバックアップし、複数端末での同期を有効にします。") }
+    static var recoveryExistingNote: String { tr("引继码只在生成时显示。找不到原码时，可以重新生成。", "引繼碼只會在產生時顯示。如找不到原有的碼，可重新產生。", "引繼碼只會在產生時顯示。找不到原本的碼時，可以重新產生。", "The code is shown only when generated. If you've lost it, generate a new one.", "コードは発行時にのみ表示されます。紛失した場合は再発行できます。") }
+    static var recoveryWarning: String { tr("引继码长期有效，只能使用一次。使用后原码失效，系统会自动生成新码，其他已绑定设备也会下线。请妥善保存。", "引繼碼長期有效，只可使用一次。使用後原碼即失效，系統會自動產生新碼，其他已綁定裝置亦會離線。請妥善保管。", "引繼碼長期有效，只能使用一次。使用後原碼會失效，系統會自動產生新碼，其他已綁定裝置也會離線。請妥善保存。", "The code doesn't expire and can be used once. Using it replaces it with a new code and signs out all other linked devices. Keep it somewhere safe.", "引き継ぎコードに有効期限はなく、一度だけ使えます。使用すると元のコードは無効になり、新しいコードが自動で発行され、ほかの連携端末の同期が解除されます。大切に保管してください。") }
+    static var recoveryRotateWarning: String { tr("生成新引继码后，原来的引继码会立即失效。", "產生新引繼碼後，原有的引繼碼會立即失效。", "產生新的引繼碼後，原本的引繼碼會立即失效。", "Generating a new code immediately invalidates the old one.", "再発行すると、以前の引き継ぎコードはすぐに無効になります。") }
+    static var recoveryRestore: String { tr("用引继码恢复", "使用引繼碼復原", "使用引繼碼還原", "Restore With a Recovery Code", "引き継ぎコードで復元") }
+    static var recoveryRestoreNote: String { tr("输入 20 位引继码，从云端恢复卡片。使用后，其他已绑定设备会下线。", "輸入 20 位引繼碼，從雲端復原卡片。使用後，其他已綁定裝置會離線。", "輸入 20 位引繼碼，從雲端還原卡片。使用後，其他已綁定裝置會離線。", "Enter the 20-character code to restore your card from the cloud. This signs out all other linked devices.", "20文字の引き継ぎコードを入力すると、クラウドからカードを復元できます。復元すると、ほかの連携端末の同期が解除されます。") }
+    static var recoveryResume: String { tr("继续恢复", "繼續復原", "繼續還原", "Resume Restore", "復元を再開") }
+    static var recoveryResumeNote: String { tr("引继码已核销，可以继续恢复卡片。", "引繼碼已使用，可以繼續復原卡片。", "引繼碼已使用，可以繼續還原卡片。", "The recovery code has been redeemed. You can resume restoring your card.", "引き継ぎコードは確認済みです。カードの復元を再開できます。") }
+    static var recoveryRestored: String { tr("卡片已恢复", "卡片已復原", "卡片已還原", "Card Restored", "カードを復元しました") }
+    static var recoverySaveNewCode: String { tr("请立即保存这个新码", "請立即保存這個新碼", "請立即保存這組新碼", "Save this new code now.", "新しいコードを今すぐ保存してください。") }
+    static var recoveryErrInvalid: String { tr("请输入有效的 20 位引继码", "請輸入有效的 20 位引繼碼", "請輸入有效的 20 位引繼碼", "Enter a valid 20-character recovery code.", "有効な20文字の引き継ぎコードを入力してください。") }
+    static var recoveryErrUsed: String { tr("引继码不存在或已被使用", "引繼碼不存在或已被使用", "引繼碼不存在或已被使用", "This recovery code doesn't exist or has already been used.", "引き継ぎコードが見つからないか、すでに使用されています。") }
+    static var recoveryErrIssueLimit: String { tr("引继码每小时最多重新生成一次", "引繼碼每小時最多重新產生一次", "引繼碼每小時最多重新產生一次", "You can regenerate a recovery code once per hour.", "引き継ぎコードの再発行は1時間に1回までです。") }
+    static var close: String { tr("关闭", "關閉", "關閉", "Close", "閉じる") }
 
     // 删除同步卡片保护（MainView）
     static var deleteStopSyncFirst: String { tr("请先在“更多设置 → 多设备同步”中停止此卡片的同步，再删除本机卡片。", "請先在「更多設定 → 多設備同步」中停止此卡片的同步，再刪除本機卡片。", "請先在「更多設定 → 多裝置同步」中停止此卡片的同步，再刪除本機卡片。", "Stop sync for this card in “More Settings → Multi-Device Sync” before deleting it.", "このカードを削除する前に、「その他の設定 → 複数端末同期」で同期を停止してください。") }

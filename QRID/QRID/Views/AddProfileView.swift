@@ -523,10 +523,10 @@ struct AddProfileView: View {
                 qrColorHex: qrColorHex,
                 templateStyleRawValue: templateStyle.rawValue,
                 passSubtitle: HalfWidthLimiter.limited(passSubtitle, maxUnits: 20, flattenNewlines: true),
-                tagListRawValue: CardTagLimiter.normalizedRawValue(tagInput),
+                tagListRawValue: CardTagLimiter.normalizedRawValue(tagInput, overrides: tagColorOverrides),
                 tagColorOverridesRawValue: CardTagColorPalette.rawValue(
                     from: tagColorOverrides,
-                    tags: CardTagLimiter.tags(from: tagInput)
+                    tags: CardTagLimiter.tags(from: tagInput, overrides: tagColorOverrides)
                 ),
                 cornerRadius: cornerRadius,
                 sortOrder: nextSortOrder

@@ -15,17 +15,40 @@ struct ProfileSyncView: View {
     @State private var conflict = false
     @State private var confirmDisconnect = false
     @State private var confirmClear = false
+    @State private var joinRequest: UUID?
+    @FocusState private var joinCodeFocused: Bool
     @AppStorage("meqr_sync_privacy_ack_v1") private var syncPrivacyAck = false
     @State private var showSyncPrivacy = false
 
-    init() {
+    init(startWithJoin: Bool = false) {
         _clusters = Query(sort: \QRCluster.sortOrder)
+        _joinRequest = State(initialValue: startWithJoin ? UUID() : nil)
     }
 
     private var cluster: QRCluster? { clusters.first { $0.id == selected } }
+    private var selectedWasRevoked: Bool {
+        guard let selected else { return false }
+        return (try? ProfileSync.wasRevoked(selected)) == true
+    }
 
     var body: some View {
+        ScrollViewReader { scroll in
+            syncForm
+                .task(id: joinRequest) {
+                    if joinRequest != nil { focusJoin(using: scroll) }
+                }
+        }
+    }
+
+    private var syncForm: some View {
         Form {
+            if ProfileSync.revocations.showsBanner {
+                Section {
+                    SyncRevokedBanner { joinRequest = UUID() }
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                }
+            }
             Section {
                 Text(L.syncIntro1)
                     .font(.subheadline)
@@ -40,25 +63,16 @@ struct ProfileSyncView: View {
                     ForEach(clusters) { c in Text(c.name).tag(Optional(c.id)) }
                 }
                 if let c = cluster {
-                    if let b = binding {
+                    if selectedWasRevoked {
+                        Button(L.syncRebind) { joinRequest = UUID() }
+                    } else if let b = binding {
                         Text("\(b.role == "owner" ? L.syncRoleOwner : L.syncRoleBound) · \(L.syncCloudVersion) \(b.revision)")
                         Button(L.syncNow) { run { try await syncCard(c) } }
                         Button(L.syncRefreshDevices) { run { try await refreshDevices() } }
-                        if b.role == "owner" {
-                            Button(L.syncGenerateCode) { run {
-                                let data = try await ProfileSync.request("profiles/\(b.profileId)/invite", method: "POST", token: b.token, body: ProfileSync.json([:]))
-                                invite = formatCode((try JSONSerialization.jsonObject(with: data) as? [String: Any])?["code"] as? String ?? "")
-                                try await refreshDevices()
-                            } }
-                        }
-                        if !invite.isEmpty {
-                            Text(invite).font(.system(.body, design: .monospaced)).textSelection(.enabled)
-                            Button(L.syncCopyCode) { UIPasteboard.general.string = invite; message = L.syncCopied }
-                        }
                         Button(b.role == "owner" ? L.syncStopOwner : L.syncUnbind, role: .destructive) { confirmDisconnect = true }
                         Button(L.syncClearCredential, role: .destructive) { confirmClear = true }
                     } else {
-                        Button(L.syncEnable) { run { try await create(c) } }
+                        Button(L.syncEnable) { run { try await ProfileSync.enable(c, context: context); message = L.syncEnabled } }
                     }
                 }
             }
@@ -89,12 +103,24 @@ struct ProfileSyncView: View {
                 }
             }
             Section(L.syncJoinSection) {
-                TextField(L.syncJoinPlaceholder, text: Binding(get: { code }, set: { code = formatCode($0) })).textInputAutocapitalization(.characters).autocorrectionDisabled().disabled(pending).font(.system(.body, design: .monospaced))
+                if let b = binding, b.role == "owner" {
+                    Button(L.syncGenerateCode) { run {
+                        let data = try await ProfileSync.request("profiles/\(b.profileId)/invite", method: "POST", token: b.token, body: ProfileSync.json([:]))
+                        invite = formatCode((try JSONSerialization.jsonObject(with: data) as? [String: Any])?["code"] as? String ?? "")
+                        try await refreshDevices()
+                    } }
+                    if !invite.isEmpty {
+                        Text(invite).font(.system(.body, design: .monospaced)).textSelection(.enabled)
+                        Button(L.syncCopyCode) { UIPasteboard.general.string = invite; message = L.syncCopied }
+                    }
+                }
+                TextField(L.syncJoinPlaceholder, text: Binding(get: { code }, set: { code = formatCode($0) })).textInputAutocapitalization(.characters).autocorrectionDisabled().disabled(pending).font(.system(.body, design: .monospaced)).focused($joinCodeFocused)
                 Button(pending ? L.syncCheckJoin : L.syncApplyJoin) { run { try await join() } }
                 if pending { Button(L.syncCancelJoin) { run { try ProfileSync.saveSecret("pendingJoin", data: nil); pending = false; code = "" } } }
                 Text(L.syncJoinHint)
                     .font(.footnote).foregroundStyle(.secondary)
             }
+            .id("syncJoin")
             if busy { ProgressView(L.syncSyncing) }
             if !message.isEmpty { Section { Text(message).font(.subheadline).textSelection(.enabled) } }
         }
@@ -104,8 +130,13 @@ struct ProfileSyncView: View {
         .navigationBarBackButtonHidden(busy)
         .interactiveDismissDisabled(busy)
         .onAppear { if selected == nil { selected = clusters.first?.id }; reload(); restorePending(); if !syncPrivacyAck { showSyncPrivacy = true } }
-        .sheet(isPresented: $showSyncPrivacy) { LegalUpdateView(kind: .privacy) { syncPrivacyAck = true; showSyncPrivacy = false } }
+        .sheet(isPresented: $showSyncPrivacy, onDismiss: { if syncPrivacyAck && joinRequest != nil { joinRequest = UUID() } }) {
+            LegalUpdateView(kind: .privacy) { syncPrivacyAck = true; showSyncPrivacy = false }
+        }
         .onChange(of: selected) { _, _ in invite = ""; devices = nil; reload() }
+        .onChange(of: selectedWasRevoked) { _, revoked in
+            if revoked { invite = ""; devices = nil; reload() }
+        }
         .task(id: selected) {
             while !Task.isCancelled {
                 if let c = clusters.first(where: { $0.id == selected }),
@@ -133,6 +164,13 @@ struct ProfileSyncView: View {
         } message: { Text(L.syncClearMessage) }
     }
 
+    private func focusJoin(using scroll: ScrollViewProxy) {
+        guard syncPrivacyAck, !showSyncPrivacy else { return }
+        withAnimation { scroll.scrollTo("syncJoin", anchor: .center) }
+        if !pending { joinCodeFocused = true }
+        joinRequest = nil
+    }
+
     private func run(_ action: @escaping @MainActor () async throws -> Void) {
         guard !busy else { return }; busy = true; message = ""
         Task { @MainActor in
@@ -153,19 +191,6 @@ struct ProfileSyncView: View {
     private func refreshDevices() async throws {
         guard let b = binding else { return }
         devices = try JSONDecoder().decode(SyncDeviceList.self, from: await ProfileSync.request("profiles/\(b.profileId)/devices", token: b.token))
-    }
-    private func create(_ c: QRCluster) async throws {
-        let key = "create-" + c.id.uuidString
-        let t: String
-        if let saved = try ProfileSync.secret(key), let existing = String(data: saved, encoding: .utf8) { t = existing }
-        else { t = try ProfileSync.token(); try ProfileSync.saveSecret(key, data: Data(t.utf8)) }
-        var doc = ProfileSync.document(c, images: try ProfileSync.images(c)); doc.assets = [:]; doc.decorations = []
-        let data = try await ProfileSync.request("profiles", method: "POST", token: t, body: ProfileSync.json(["document": ProfileSync.object(doc), "deviceName": UIDevice.current.name]))
-        let s = try JSONDecoder().decode(SyncSnapshot.self, from: data)
-        guard let deviceId = s.deviceId, !s.profileId.isEmpty else { throw SyncFailure(code: 502, message: L.syncErrDeviceIncomplete) }
-        let b = SyncBinding(profileId: s.profileId, deviceId: deviceId, token: t, role: "owner", revision: s.revision, baseline: nil)
-        try ProfileSync.save(b, for: c.id); try ProfileSync.saveSecret(key, data: nil)
-        try await ProfileSync.sync(c, context: context); message = L.syncEnabled
     }
     private func join() async throws {
         var value: [String: String]

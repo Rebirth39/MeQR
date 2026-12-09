@@ -201,6 +201,26 @@ enum SupportTicketClient {
         return (receipt.support_code, receipt.device_id, receipt.device_id_generated ?? false, receipt.rotated ?? false)
     }
 
+    static func syncSupportCodeProfile(deviceID: String, cards: [(nickname: String, avatar: Data?)]) async throws {
+        // 1.10.0：把全部卡片（顺序即首页顺序）登记到本机支持码（Q&A 里用户自选身份）
+        var list: [[String: Any]] = []
+        for card in cards {
+            var entry: [String: Any] = [:]
+            if !card.nickname.isEmpty { entry["nickname"] = card.nickname }
+            if let avatar = card.avatar { entry["avatar"] = avatar.base64EncodedString() }
+            list.append(entry)
+        }
+        let payload: [String: Any] = ["device_id": deviceID, "profiles": list]
+        let session = makeSession()
+        defer { session.invalidateAndCancel() }
+        var request = URLRequest(url: base.appendingPathComponent("api/support-code/profile"))
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: payload)
+        let (_, response) = try await session.data(for: request)
+        try validate(response)
+    }
+
     static func postMessage(ticketID: String, deviceID: String, text: String, requestID: String) async throws {
         let session = makeSession()
         defer { session.invalidateAndCancel() }
@@ -452,5 +472,38 @@ enum SupportTicketClient {
         guard let data = try? JSONEncoder().encode(snapshot) else { return }
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? data.write(to: url, options: .atomic)
+    }
+}
+
+
+// MARK: - 支持码卡片资料同步（1.10.0，半周年 Q&A）
+
+@MainActor
+enum SupportCodeProfileSync {
+    /// 每天最多一次：把主卡（sortOrder 最小）昵称与头像登记到本机支持码。静默失败。
+    static func maybeSync(deviceID: String, clusters: [QRCluster]) {
+        let key = "scProfileSyncedAt"
+        let last = UserDefaults.standard.double(forKey: key)
+        guard Date().timeIntervalSince1970 - last > 24 * 60 * 60 else { return }
+        UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: key)
+        let cards = clusters.prefix(8).map { cluster in
+            (nickname: cluster.name.trimmingCharacters(in: .whitespacesAndNewlines),
+             avatar: cluster.avatarImageData.flatMap(downscaledJPEG(data:)))
+        }
+        Task.detached {
+            _ = try? await SupportTicketClient.syncSupportCodeProfile(deviceID: deviceID, cards: cards)
+        }
+    }
+
+    private static func downscaledJPEG(data: Data) -> Data? {
+        guard let image = UIImage(data: data) else { return nil }
+        let maxSide: CGFloat = 256
+        let scale = min(maxSide / image.size.width, maxSide / image.size.height)
+        let size = scale < 1
+            ? CGSize(width: image.size.width * scale, height: image.size.height * scale)
+            : image.size
+        let renderer = UIGraphicsImageRenderer(size: size)
+        let output = renderer.image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
+        return output.jpegData(compressionQuality: 0.82)
     }
 }

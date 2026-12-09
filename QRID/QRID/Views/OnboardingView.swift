@@ -107,6 +107,7 @@ struct OnboardingView: View {
     @State private var showError = false
     @State private var isSaving = false
     @State private var showProfileSync = false
+    @State private var showRecovery = false
 
     private let accent = Color(hex: "#39C5BB")
     private let pink = Color(hex: "#FF4D8D")
@@ -132,6 +133,9 @@ struct OnboardingView: View {
         .tint(accent)
         .animation(reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.86), value: step)
         .sheet(isPresented: $showProfileSync) { ProfileSyncView() }
+        .sheet(isPresented: $showRecovery) {
+            RecoveryCodeView(mode: .restore) { _ in onFinish() }
+        }
         .onChange(of: qrPhotosItem) { _, item in
             guard let item else { return }
             Task { await decodeImportedQR(item) }
@@ -354,6 +358,16 @@ struct OnboardingView: View {
                                 .fill(.white.opacity(0.75))
                         }
                     }
+            }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.primary)
+
+            Button {
+                showRecovery = true
+            } label: {
+                Label(L.recoveryRestore, systemImage: "key")
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, expanded ? 12 : 2)
             }
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(.primary)
@@ -1049,7 +1063,7 @@ struct OnboardingView: View {
 
     private func makeDraftPreview() -> (cluster: QRCluster, profile: QRProfile) {
         let qrColorHex = qrColor.toHex() ?? "#000000"
-        let tags = CardTagLimiter.tags(from: tagInput)
+        let tags = CardTagLimiter.tags(from: tagInput, overrides: tagColorOverrides)
         let cluster = QRCluster(
             name: name.isEmpty ? OnboardingCopy.nickname : name,
             subtitle: subtitle,
@@ -1062,7 +1076,7 @@ struct OnboardingView: View {
             rhodesBannerImageData: templateStyle == .rhodesPass
                 ? rhodesBannerImage?.jpegData(compressionQuality: 0.9)
                 : nil,
-            tagListRawValue: CardTagLimiter.normalizedRawValue(tagInput),
+            tagListRawValue: tags.joined(separator: "\n"),
             tagColorOverridesRawValue: CardTagColorPalette.rawValue(from: tagColorOverrides, tags: tags),
             cornerRadius: templateStyle == .rhodesPass ? 12 : 16,
             cardOpacity: 0.76,
@@ -1135,7 +1149,7 @@ struct OnboardingView: View {
     }
 
     private var selectedTags: [String] {
-        CardTagLimiter.tags(from: tagInput)
+        CardTagLimiter.tags(from: tagInput, overrides: tagColorOverrides)
     }
 
     private var suggestedTags: [String] {
@@ -1233,7 +1247,7 @@ struct OnboardingView: View {
             customPlatformName: customPlatformName
         )
         let qrColorHex = qrColor.toHex() ?? "#000000"
-        let tags = CardTagLimiter.tags(from: tagInput)
+        let tags = CardTagLimiter.tags(from: tagInput, overrides: tagColorOverrides)
         let cluster = QRCluster(
             name: trimmedName,
             subtitle: subtitle.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -1246,7 +1260,7 @@ struct OnboardingView: View {
             rhodesBannerImageData: templateStyle == .rhodesPass
                 ? rhodesBannerImage?.jpegData(compressionQuality: 0.9)
                 : nil,
-            tagListRawValue: CardTagLimiter.normalizedRawValue(tagInput),
+            tagListRawValue: tags.joined(separator: "\n"),
             tagColorOverridesRawValue: CardTagColorPalette.rawValue(from: tagColorOverrides, tags: tags),
             cornerRadius: templateStyle == .rhodesPass ? 12 : 16,
             sortOrder: (clusters.map(\.sortOrder).max() ?? -1) + 1

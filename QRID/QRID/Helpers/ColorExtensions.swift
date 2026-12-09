@@ -26,12 +26,13 @@ extension Color {
     }
 
     func toHex() -> String? {
-        let uiColor = UIColor(self)
-        guard let components = uiColor.cgColor.components, components.count >= 3 else { return nil }
-        let r = Int(components[0] * 255)
-        let g = Int(components[1] * 255)
-        let b = Int(components[2] * 255)
-        return String(format: "#%02X%02X%02X", r, g, b)
+        guard let colorSpace = CGColorSpace(name: CGColorSpace.sRGB),
+              let color = UIColor(self).cgColor.converted(to: colorSpace, intent: .relativeColorimetric, options: nil),
+              let components = color.components, components.count >= 3 else { return nil }
+        func byte(_ component: CGFloat) -> Int {
+            Int((min(1, max(0, component)) * 255).rounded())
+        }
+        return String(format: "#%02X%02X%02X", byte(components[0]), byte(components[1]), byte(components[2]))
     }
 
     /// Returns black or white depending on background brightness, for UI elements that need to be visible.

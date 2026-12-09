@@ -1,4 +1,5 @@
 import SwiftUI
+import SwiftData
 import Photos
 import PhotosUI
 import UniformTypeIdentifiers
@@ -6,6 +7,7 @@ import UniformTypeIdentifiers
 struct MyTicketsView: View {
     @StateObject private var store = SupportTicketStore.shared
     @Environment(\.dismiss) private var dismiss
+    @Query(sort: \QRCluster.sortOrder) private var clusters: [QRCluster]
     @State private var showingSubmit = false
 
     var body: some View {
@@ -74,6 +76,8 @@ struct MyTicketsView: View {
             .task {
                 await store.refresh()
                 await store.refreshBlankCode()
+                // 1.10.0：顺带把主卡头像昵称登记到支持码（每天一次，静默失败）
+                SupportCodeProfileSync.maybeSync(deviceID: DeviceIdentity.id, clusters: clusters)
             }
             .refreshable { await store.refresh(force: true) }
             .sheet(isPresented: $showingSubmit) {
